@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: maritime-survival-vest-portal
+    runtime: docker
+    dockerfilePath: ./webapp/Dockerfile
+    plan: free
+    healthCheckPath: /api/health
