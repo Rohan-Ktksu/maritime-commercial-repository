@@ -1,6 +1,6 @@
 # Maritime Commercial Repository
 
-Research notes, technical architecture, presentation deck, and concept renders covering **Maritime AI & Search-and-Rescue (SAR) Systems**, **Autonomous Vessels (MASS)**, and the **All-Domain Naval & Merchant Survival Vest**.
+Research notes, finalized hardware BOM, technical architecture, firmware simulation modules, 18-slide presentation deck, and concept renders covering **Maritime AI & Search-and-Rescue (SAR) Systems**, **Autonomous Vessels (MASS)**, and the **All-Domain Naval & Merchant Survival Vest**.
 
 ## Repository Structure
 
@@ -8,30 +8,43 @@ Research notes, technical architecture, presentation deck, and concept renders c
 maritime-commercial-repository/
 ├── README.md
 ├── .gitignore
+├── docs/
+│   ├── HARDWARE_BOM.md
+│   └── LORA_MESH_AND_HARDWARE_RESEARCH.md
+├── firmware/
+│   ├── vest_controller.py
+│   ├── test_vest_controller.py
+│   ├── ais_dsc_encoder.py
+│   ├── test_ais_dsc_encoder.py
+│   ├── lora_ship_relay.py
+│   └── test_lora_ship_relay.py
 ├── designs/
 │   ├── 01_all_domain_hybrid_vest.jpg
 │   ├── 02_merchant_navy_solas_vest.jpg
 │   ├── 03_military_naval_csar_vest.jpg
-│   └── 04_subsystems_cutaway_diagram.jpg
+│   ├── 04_subsystems_cutaway_diagram.jpg
+│   ├── 05_shipboard_lora_mob_topology.jpg
+│   └── 06_wearable_electronics_module_cutaway.jpg
 └── presentation/
     ├── All_Domain_Maritime_Survival_Vest_Presentation.pptx
     └── build_deck.py
 ```
 
+## Firmware Verification
+
+Run all unit tests and bytecode compilation checks locally:
+
+```bash
+python -m compileall -f firmware presentation
+python -m unittest discover -s firmware -t firmware -v
+```
+
 ## Key Covered Topics
 
-1. **Maritime AI & Autonomous Systems:**
-   - **Indian Navy & DRDO:** NIIO, CAIML (INS Valsura), IMAC/IFC-IOR (*Sangraha* anomaly detection & dark-vessel satellite tracking), Project *Jalkapi* XLUUV, DRDO-NSTL MP-AUVs, *Matangi* USVs (*GENISYS* AI), *INS Nistar* & *INS Nipun* DSVs, and *Sagar Maitri-5*.
-   - **Merchant Navy & Commercial Shipping:** IMO MASS Code (July 2026), COLREGs 360° sensor fusion, IIT Madras NTCPWC (*SEANAV* digital twin & indigenous VTMS/iVTS), fuel/voyage optimization, and predictive maintenance.
-2. **Operational Failures & 2025–2026 Solutions:**
-   - GNSS spoofing mitigation (kinematic filtering, YOLOv8-masked VIO, Galileo OSNMA, atom-interferometer quantum INS, QPV).
-   - Rough-sea clutter & COLREGs edge cases (3-DOF MMG physics-informed DRL, MATD3 multi-agent navigation, synthetic weather twins).
-   - Subsea bottlenecks (opti-acoustic SLAM, blue-green laser/acoustic switching, hybrid AUV-gliders).
-   - High-sea SAR recovery & MOB beacons (Active Heave Compensation, horizontal *Swift* pickup, AIS Class M, MEOSAR + Galileo RLS).
-3. **All-Domain Survival Vest Architecture:**
-   - **Buoyancy & Stealth:** Certified International Orange SOLAS bladder with IMO retroreflective tape + stowable matte tactical outer cover.
-   - **Vital Signs Telemetry:** IP68/IP69K dry-contact chest ECG, optical PPG ($SpO_2$), and accelerometer/thermistor triage flags.
-   - **Dual-Mode Distress Beacons:** Toggleable Military Covert CSAR (LPI/LPD encrypted interrogation bursts) and Civil Overt (AIS Class M `972`, VHF DSC Ch 70, 406 MHz MEOSAR/RLS, 121.5/243 MHz homing).
-   - **Passive Seawater Desalination:** Dual alternating lateral **Forward Osmosis** (*HTI SeaPack*) pouches behind perforated polymer guards with dry 4 oz syrup packets and shoulder bite-valve routing (solving the 27-bar osmotic suction wall).
-   - **Visual, Aerial & Acoustic Alerts:** Dual-spectrum white (0.75 cd, 50–70/min) + IR NVG strobe, waterproof Mk 79-style aerial pen flare (~250 ft), electronic piezo distress siren, and SOLAS lanyard whistle.
-   - **Thermal Medical Protection:** UV-reflective + silica-aerogel + 18–22°C PCM sleeve holding heat-stable epinephrine nasal spray (*neffy*, up to 50°C) and oral antihistamines.
+1. **Maritime AI & Autonomous Systems:** Indian Navy (NIIO, CAIML, IMAC/IFC-IOR *Sangraha*, Project *Jalkapi*, DRDO-NSTL MP-AUVs, *Matangi* USVs, *INS Nistar* & *INS Nipun*, *Sagar Maitri-5*) and Merchant Navy (IMO MASS Code, COLREGs sensor fusion, IIT Madras NTCPWC *SEANAV* & VTMS/iVTS, fuel/predictive maintenance).
+2. **Operational Failures & 2025–2026 Solutions:** GNSS spoofing mitigation (kinematic checks, VIO, Galileo OSNMA, quantum INS/QPV), 3-DOF MMG DRL & MATD3 rough-sea COLREGs, opto-acoustic subsea SLAM, Active Heave Compensation, AIS Class M, and MEOSAR/Galileo RLS.
+3. **All-Domain Survival Vest & Firmware Stack:**
+   - Zero-training saltwater immersion FSM (`vest_controller.py`) with dry-contact ECG/PPG vitals triage, **406 MHz `C/S T.001`** 144-bit `BCH(82,61)+BCH(38,26)` / `160 ms CW + Biphase-L ±1.1 rad` IQ encoder, and `ChaCha20-Poly1305` covert CSAR burst encryption.
+   - **AIS Class M (`ITU-R M.1371`)** Messages 1 & 14 (`972` MMSI, CRC-16, HDLC bit-stuffing, NRZI, `9,600 bps` GMSK) + **VHF DSC Ch 70 (`ITU-R M.493`)** 10-bit self-checking symbols, DX/RX interleaving, and `1300/2100 Hz` `1,200 bps` AFSK (`ais_dsc_encoder.py`).
+   - **LoRa Shipboard Mesh & Bridge Alt-PNT Relay** (`lora_ship_relay.py`): SX1262/SX1280 Time-on-Air & energy model, over-water Fresnel clearance checks, and encrypted hop-limited steel-hull MOB forwarding.
+   - **Finalized Hardware BOM** (`docs/HARDWARE_BOM.md`): Three deployment cost tiers (`~$15–$25` fleet MOB tag up to full CSAR/406 MHz) with NRE certification, PA VSWR, `LiMnO₂` cold-sag, and HazMat Class 1 flare trade-offs.
