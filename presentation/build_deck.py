@@ -690,37 +690,109 @@ SLIDES = [
         ],
     },
     {
-        "kicker": "13 / Complete Signal & Data Flow",
+        "kicker": "13 / Low-Cost Reference Silicon & AIS/DSC",
+        "title": "MAIANA Open Prototype vs. Certified Class M Hardware",
+        "cards": [
+            {
+                "header": "Low-Cost Prototype Path (MAIANA Reference)",
+                "accent": TEAL,
+                "items": [
+                    ("STM32L4 + Si4463 / CC1120", "Open-source MAIANA runs HDLC, bit-stuffing, CRC-16, and NRZI on an STM32L4 Cortex-M4 + Silicon Labs Si4463 (~30 mA RX, ~2 W TX)."),
+                    ("STM32WL + SX1262 / SX1280", "Sub-GHz LoRa (0.6 uA warm sleep, 118 mA @ +22 dBm) handles routine mesh so high-power VHF PA stays asleep until immersion."),
+                    ("Firmware Verified (Python)", "ais_dsc_encoder.py implements 168-bit AIS Msg 1, Msg 14 ('MOB ACTIVE'), 9,600 bps BT=0.4 GMSK, and 1,200 bps 1300/2100 Hz DSC."),
+                ],
+            },
+            {
+                "header": "Certified Class M Production Path (CML Micro)",
+                "accent": NAVY,
+                "items": [
+                    ("CMX7032 / CMX7042 Baseband", "CML FirmASIC accelerates 9,600 bps AIS GMSK and mandatory Class M 1,200 bps DSC Ch 70 RX acknowledgments."),
+                    ("EFM32 / CC26xx + Class-E/F PA", "Cortex-M33 MCU adds BLE/NFC closed-case smartphone self-tests and drives 1-2 W Class-E/F PA from LiMnO2 cells (5+ yr shelf, 48 hr active)."),
+                    ("Regulatory Compliance Rule", "Open MAIANA units ship TX-disabled and lack FCC/CE-MED approval; live marine VHF bands require type-approved RF hardware."),
+                ],
+            },
+        ],
+    },
+    {
+        "kicker": "14 / LoRa Mesh & Steel-Hull Relay",
+        "title": "Dual-Band Shipboard Mesh & Alt-PNT Bridge Gateway",
+        "cards": [
+            {
+                "header": "Defeating the Steel Hull Faraday Cage",
+                "accent": NAVY,
+                "items": [
+                    ("Elevated IP67 Repeaters", "Mount weatherproof LoRa nodes high on bow, stern, and mast on non-conductive standoffs clear of steel superstructures."),
+                    ("Hop-Limited Flooding", "LoRaMeshNode forwards encrypted MOB_ALERT packets with TTL=3 and packet deduplication to prevent broadcast storms."),
+                    ("Bridge Alt-PNT Binding", "BridgeRelayGateway logs exact drop-zone Lat/Lon from ship INS/Celestial/eLoran even when the vest has zero GPS."),
+                ],
+            },
+            {
+                "header": "Sub-GHz vs. 2.4 GHz Dual-Band Strategy",
+                "accent": TEAL,
+                "items": [
+                    ("Sub-GHz (SX1262 / STM32WL)", "Primary over-water alert link (433/868/915 MHz) punching through sea spray and diffraction over wave swells."),
+                    ("2.4 GHz (SX1280 ToF Ranging)", "Globally harmonized ISM band without EU hourly duty-cycle caps; Round-Trip ToF adds +/- 1 to 3 m distance vector to survivor."),
+                    ("Energy-Gated Escalation", "Routine onboard vitals run at SF7; saltwater immersion triggers adaptive SF10/SF12 fallback plus AIS/DSC/406 MHz."),
+                ],
+            },
+        ],
+    },
+    {
+        "kicker": "15 / Limitations, Feasibility & Novelty",
+        "title": "Maritime LoRa Sea-Trial Constraints & System Novelty",
+        "cards": [
+            {
+                "header": "Verified Physical & Regulatory Limits",
+                "accent": ORANGE,
+                "items": [
+                    ("Two-Ray Bounce & Fresnel Zone", "Waves puncture 60-80% Fresnel clearance on 1-2 m antennas, capping reliable small-boat range at ~10-15 km sub-GHz and ~1-3 km (<500 m in swells) at 2.4 GHz."),
+                    ("Regional ISM Conflicts", "868 MHz (EU 0.1-1% duty cycle) and 915 MHz (Americas) are mutually exclusive across oceans; 2.4 GHz solves global port legality."),
+                    ("SF12 Energy Penalty", "At +22 dBm (118 mA), a 10-byte SF7 packet takes ~41.2 ms (~4.86 mAs), while SF12 with LDRO takes ~991.2 ms (~117 mAs) — ~24x more energy."),
+                ],
+            },
+            {
+                "header": "Feasibility & Architectural Novelty",
+                "accent": TEAL,
+                "items": [
+                    ("High Practical Feasibility", "Offloading routine crew telemetry onto LoRa keeps 1-2 W VHF/406 MHz PAs dormant, preserving multi-year LiMnO2 standby."),
+                    ("Dual-Band + Alt-PNT Novelty", "Combines 2.4 GHz ToF ranging, sub-GHz steel-hull repeaters, and bridge INS/Celestial drop-zone translation into AIS Msg 14/DSC."),
+                    ("Encrypted Biometric Mesh", "Wraps ECG/SpO2 triage flags in ChaCha20-Poly1305 AEAD packets before hopping across deck repeaters."),
+                ],
+            },
+        ],
+    },
+    {
+        "kicker": "16 / Complete Signal & Data Flow",
         "title": "End-to-End Rescue Data Pipeline (Vest to Command)",
         "cards": [
             {
-                "header": "1. Trigger & Sensing",
+                "header": "1. Onboard Mesh & Water Trigger",
                 "accent": NAVY,
                 "items": [
-                    ("Water / G-Switch Activation", "Saltwater sensor inflates collar, deploys vertical antenna, wakes ECG/PPG DSP, and arms strobe."),
-                    ("Physiological Classification", "Processor computes HR, SpO2, arrhythmia, and motion state (conscious vs. motionless)."),
+                    ("Routine LoRa Heartbeat", "SF7/2.4 GHz BLE-LoRa tracks onboard ECG/SpO2 at sub-uA sleep intervals; NFC/BLE supports closed-case self-tests."),
+                    ("Water Immersion Escalation", "1.5 s saltwater debounce inflates collar, deploys antenna, unseals FO syrup, and fires encrypted MOB_ALERT via mast repeaters."),
                 ],
             },
             {
-                "header": "2. Mode-Selected Transmission",
+                "header": "2. Mode-Selected Dispatch",
                 "accent": ORANGE,
                 "items": [
-                    ("Covert Branch (Military)", "Waits silently for friendly CSAR interrogation -> 455 ms encrypted burst with ID, MGRS, jamming flag, and vitals."),
-                    ("Overt Branch (Public SAR)", "Fires DSC Ch 70 alarm + AIS Class M (972) + 406 MHz MEOSAR HEX ID; flashes RLS confirmation back to wearer."),
+                    ("Covert Branch (Military)", "Waits silently for friendly CSAR interrogation -> 455 ms ChaCha20-Poly1305 burst with ID, MGRS, jamming flag, and vitals."),
+                    ("Overt Branch (Public SAR)", "Bridge logs Alt-PNT drop fix -> vest broadcasts DSC Ch 70 + AIS Class M (972) + 406 MHz MEOSAR; RLS confirms receipt."),
                 ],
             },
             {
-                "header": "3. Extraction & Medical Prep",
+                "header": "3. Homing & Extraction",
                 "accent": TEAL,
                 "items": [
-                    ("Terminal Homing", "SAR craft lock via TAG/121.5 MHz, spot Mk 79 flare / IR-white strobe, and follow electronic siren."),
+                    ("Terminal Homing", "SAR craft combine SX1280 ToF (+/-1-3 m), 121.5 MHz/TAG DF, Mk 79 flare, IR/white strobe, and electronic siren."),
                     ("Smart Recovery", "AHC winch or horizontal Swift conveyor lifts casualty safely while medics pre-stage AED/oxygen from vitals telemetry."),
                 ],
             },
         ],
     },
     {
-        "kicker": "14 / Deployment Roadmap",
+        "kicker": "17 / Deployment Roadmap",
         "title": "Immediate Implementation & Future R&D Path",
         "cards": [
             {
@@ -728,7 +800,7 @@ SLIDES = [
                 "accent": TEAL,
                 "items": [
                     ("Certified Chassis + Modular Kit", "Pair a SOLAS/MIL-spec inflatable collar vest with external webbing pockets for 2x SeaPack pouches, Mk 79 flare, and piezo horn."),
-                    ("Commercial vs. Military Beacon", "Civil merchant crews deploy AIS Class M + DSC + 406 MHz RLS; naval aircrew/MARCOS deploy covert/overt CSAR PLBs."),
+                    ("Commercial vs. Military Stack", "Civil ships deploy CML Class M + DSC + 406 MHz RLS + ship LoRa repeaters; naval crews deploy covert/overt CSAR PLBs."),
                     ("Heat-Resilient Med Loadout", "Stock neffy nasal spray + solid antihistamines in an aerogel/18-22 C PCM vest sleeve; keep antivenoms in ship AC medical lockers."),
                 ],
             },
@@ -737,7 +809,7 @@ SLIDES = [
                 "accent": NAVY,
                 "items": [
                     ("iDEX & Swavlamban PLBs", "Indigenize LPI/LPD FHSS SDR survival beacons (BEL/DRDO IRSA + PIL mandates) with low-RCS FSS wearable antennas."),
-                    ("Ultra-Compact Desalination", "Watch sub-1 kg graphene-oxide membranes and anti-scaling DSLIG/ICP systems shrink toward wearable ditch-pack form factors."),
+                    ("VDES & Ultra-Compact Water", "Adopt VDE-SAT S-100 messaging alongside sub-1 kg graphene-oxide and anti-scaling DSLIG desalination tech."),
                     ("Autonomous SAR Teaming", "Link vest MOB/vitals beacons directly to twin-drone YOLO thermal searchers and remote USVs for rapid autonomous pickup."),
                 ],
             },
