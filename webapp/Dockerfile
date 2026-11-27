@@ -17,4 +17,4 @@ COPY webapp/backend/ ./webapp/backend/
 COPY --from=frontend-build /app/frontend/dist ./webapp/frontend/dist
 
 EXPOSE 8000
-CMD ["uvicorn", "webapp.backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn webapp.backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
