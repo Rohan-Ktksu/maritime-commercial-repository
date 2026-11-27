@@ -29,7 +29,7 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold tracking-tight text-[#1D1D1F]">MARITIME SURVIVAL LAB</span>
                 <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-[#0066CC] border border-sky-200">
-                  V3.0
+                  V3.1
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 font-mono">Photorealistic Studio & Clinical Telemetry</div>

@@ -48,7 +48,7 @@ from vest_controller import (  # noqa: E402
 
 app = FastAPI(
     title="All-Domain Maritime Survival Vest API",
-    version="3.0.0",
+    version="3.1.0",
     description="Python & FastAPI backend powering live Cospas-Sarsat 406 MHz, AIS Class M, VHF DSC, Covert CSAR, and LoRa Mesh simulations.",
 )
 
@@ -58,6 +58,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def no_cache_html_middleware(request, call_next):
+    response = await call_next(request)
+    content_type = response.headers.get("content-type", "")
+    if request.url.path == "/" or "text/html" in content_type or request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
 
 
 class SimulationRequest(BaseModel):
