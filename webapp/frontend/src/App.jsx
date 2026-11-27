@@ -29,10 +29,10 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold tracking-tight text-[#1D1D1F]">MARITIME SURVIVAL LAB</span>
                 <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-[#0066CC] border border-sky-200">
-                  V2.0
+                  V3.0
                 </span>
               </div>
-              <div className="text-[11px] text-slate-500 font-mono">Clinical Telemetry & 3D Hardware Studio</div>
+              <div className="text-[11px] text-slate-500 font-mono">Photorealistic Studio & Clinical Telemetry</div>
             </div>
           </div>
 
@@ -72,16 +72,16 @@ export default function App() {
             <div className="max-w-3xl space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-medium shadow-sm">
                 <span className="w-2 h-2 rounded-full bg-[#0066CC]" />
-                VERSION 2.0 • SOLAS 275N + MILITARY CSAR • CLINICAL HARDWARE PORTAL
+                VERSION 3.0 • PHOTOREALISTIC STUDIO SHOWCASE • SOLAS 275N + MILITARY CSAR
               </div>
               <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#1D1D1F] leading-[1.1]">
                 All-Domain Maritime Survival Jacket
               </h1>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                Engineered in a clinical studio showcase. Orbit the sculpted PBR garment 360°, switch between{" "}
-                <span className="font-semibold text-[#1D1D1F]">3D Sculpted Studio</span> and{" "}
-                <span className="font-semibold text-[#0066CC]">Photorealistic Renders</span>, or double-click the chest
-                to open the armored ECG housing, Forward-Osmosis hydration pouches, and quilted thermal medical bay.
+                Explore the photorealistic studio hardware across 0° Front Stealth, 45° Cutaway Open, 90° Side Hydration,
+                and 180° Rear Dorsal angles. Drag to orbit, click any numbered subsystem pin, or zoom into the{" "}
+                <span className="font-semibold text-[#1D1D1F]">Merchant SOLAS</span> and{" "}
+                <span className="font-semibold text-[#0066CC]">Military Covert CSAR</span> variants.
               </p>
             </div>
 
@@ -135,9 +135,9 @@ export default function App() {
       <footer className="border-t border-slate-200 bg-white mt-16 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <span className="font-semibold text-[#1D1D1F]">
-            All-Domain Maritime Survival Vest — Version 2.0 Studio Release
+            All-Domain Maritime Survival Jacket — Version 3.0 Photorealistic Studio
           </span>
-          <span className="font-mono">V1.0 archived in git tag v1.0 • FastAPI + React + Three.js PBR</span>
+          <span className="font-mono">Archived in git: v1.0 & v2.0 • FastAPI + React + Studio 360°</span>
         </div>
       </footer>
     </div>

@@ -48,7 +48,7 @@ from vest_controller import (  # noqa: E402
 
 app = FastAPI(
     title="All-Domain Maritime Survival Vest API",
-    version="2.0.0",
+    version="3.0.0",
     description="Python & FastAPI backend powering live Cospas-Sarsat 406 MHz, AIS Class M, VHF DSC, Covert CSAR, and LoRa Mesh simulations.",
 )
 
@@ -230,6 +230,9 @@ def overview() -> dict:
             {"file": "04_subsystems_cutaway_diagram.jpg", "title": "2x2 Internal Subsystems Cutaway"},
             {"file": "05_shipboard_lora_mob_topology.jpg", "title": "Shipboard LoRa Mesh & Relay Topology"},
             {"file": "06_wearable_electronics_module_cutaway.jpg", "title": "IP68 Dual-Band Electronics Cutaway"},
+            {"file": "07_hybrid_vest_rear_studio.jpg", "title": "180° Rear Dorsal Harness & SOLAS Cutaway"},
+            {"file": "08_hybrid_vest_side_profile.jpg", "title": "90° Lateral Forward-Osmosis & Silicone Tube"},
+            {"file": "09_hybrid_vest_front_studio.jpg", "title": "0° Front Zipped Stealth Mode"},
         ],
     }
 

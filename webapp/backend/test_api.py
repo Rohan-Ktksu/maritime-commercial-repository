@@ -26,7 +26,7 @@ class TestFastApiBackend(unittest.TestCase):
 
         data = overview()
         self.assertEqual(len(data["vest_hotspots"]), 6)
-        self.assertEqual(len(data["designs"]), 6)
+        self.assertEqual(len(data["designs"]), 9)
         self.assertEqual(len(data["bom_tiers"]), 3)
 
     def test_simulate_overt_covert_and_lora(self) -> None:
