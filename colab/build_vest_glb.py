@@ -37,7 +37,7 @@ def ensure_basicsr_py313() -> None:
         src = fp.read_text(errors="ignore")
         if "torchvision.transforms.functional_tensor" in src:
             fp.write_text(src.replace("torchvision.transforms.functional_tensor", "torchvision.transforms.functional"))
-    run("pip install -q pymeshlab addict yapf")
+    run("pip install -q pymeshlab addict yapf fast-simplification")
     run(f"pip install -q --no-build-isolation --no-deps {bsr_dir}")
     run("pip install -q --no-deps realesrgan")
 
@@ -56,6 +56,13 @@ def patch_no_bpy() -> None:
         )
         mu.write_text(src)
         print("Patched mesh_utils.py with pure-trimesh convert_obj_to_glb fallback.", flush=True)
+
+    smu = REPO_DIR / "hy3dpaint" / "utils" / "simplify_mesh_utils.py"
+    if smu.exists():
+        stxt = smu.read_text()
+        if "simplify_quadric_decimation(target_count)" in stxt:
+            smu.write_text(stxt.replace("simplify_quadric_decimation(target_count)", "simplify_quadric_decimation(face_count=target_count)"))
+            print("Patched simplify_mesh_utils.py for newer trimesh face_count kwarg.", flush=True)
 
 
 def main() -> None:
@@ -76,9 +83,11 @@ def main() -> None:
     )
     ensure_basicsr_py313()
     run("pip install -e . --no-build-isolation -q", cwd=REPO_DIR / "hy3dpaint" / "custom_rasterizer")
+    import sysconfig
+
+    ext = sysconfig.get_config_var("EXT_SUFFIX") or ".so"
     run(
-        "python -c \"import torch; from torch.utils.cpp_extension import load; "
-        "load(name='mesh_inpaint_processor', sources=['mesh_inpaint_processor.cpp'], verbose=True)\"",
+        f"c++ -O3 -Wall -shared -std=c++11 -fPIC $(python -m pybind11 --includes) mesh_inpaint_processor.cpp -o mesh_inpaint_processor{ext}",
         cwd=REPO_DIR / "hy3dpaint" / "DifferentiableRenderer",
     )
     patch_no_bpy()
@@ -104,10 +113,17 @@ def main() -> None:
         print(f"Downloaded {jpg_name}: {dst.stat().st_size} bytes", flush=True)
 
     os.chdir(str(REPO_DIR))
-    if str(REPO_DIR / "hy3dshape") not in sys.path:
-        sys.path.insert(0, str(REPO_DIR / "hy3dshape"))
-    if str(REPO_DIR / "hy3dpaint") not in sys.path:
-        sys.path.insert(0, str(REPO_DIR / "hy3dpaint"))
+    for p in [
+        str(REPO_DIR / "hy3dpaint"),
+        str(REPO_DIR / "hy3dshape"),
+        str(REPO_DIR / "hy3dpaint" / "custom_rasterizer"),
+    ]:
+        if p not in sys.path:
+            sys.path.insert(0, p)
+
+    import custom_rasterizer
+
+    assert hasattr(custom_rasterizer, "rasterize"), f"Bad custom_rasterizer: {custom_rasterizer}"
 
     import torch
     import trimesh
@@ -144,20 +160,40 @@ def main() -> None:
     target_height_m = 0.62
     final_files = []
     for out_name, (raw_glb, clean_png) in raw_meshes.items():
-        painted_glb = OUT_DIR / f"painted_{out_name}"
+        stem = Path(out_name).stem
+        painted_obj = OUT_DIR / f"painted_{stem}.obj"
         final_glb = OUT_DIR / out_name
         print(f"Baking PBR textures onto {out_name}...", flush=True)
         paint_pipe(
             mesh_path=str(raw_glb),
             image_path=str(clean_png),
-            output_mesh_path=str(painted_glb),
+            output_mesh_path=str(painted_obj),
         )
-        scene_or_mesh = trimesh.load(str(painted_glb))
-        extents = scene_or_mesh.extents
+        painted_glb = OUT_DIR / f"painted_{stem}.glb"
+        scene_or_mesh = trimesh.load(str(painted_glb if painted_glb.exists() else painted_obj), process=False)
+        mesh_obj = list(scene_or_mesh.geometry.values())[0] if isinstance(scene_or_mesh, trimesh.Scene) else scene_or_mesh
+        albedo_p = OUT_DIR / f"painted_{stem}.jpg"
+        met_p = OUT_DIR / f"painted_{stem}_metallic.jpg"
+        rgh_p = OUT_DIR / f"painted_{stem}_roughness.jpg"
+        if albedo_p.exists():
+            albedo = Image.open(albedo_p).convert("RGB")
+            mr_img = None
+            if met_p.exists() and rgh_p.exists():
+                r_ch = Image.open(rgh_p).convert("L").resize(albedo.size)
+                m_ch = Image.open(met_p).convert("L").resize(albedo.size)
+                mr_img = Image.merge("RGB", (Image.new("L", albedo.size, 255), r_ch, m_ch))
+            mat = trimesh.visual.material.PBRMaterial(
+                baseColorTexture=albedo,
+                metallicRoughnessTexture=mr_img,
+                metallicFactor=1.0 if mr_img else 0.05,
+                roughnessFactor=1.0 if mr_img else 0.75,
+            )
+            mesh_obj.visual = trimesh.visual.TextureVisuals(uv=mesh_obj.visual.uv, material=mat)
+        extents = mesh_obj.extents
         scale = target_height_m / max(float(extents[1]), 1e-4)
-        scene_or_mesh.apply_translation(-scene_or_mesh.centroid)
-        scene_or_mesh.apply_scale(scale)
-        scene_or_mesh.export(str(final_glb))
+        mesh_obj.apply_translation(-mesh_obj.centroid)
+        mesh_obj.apply_scale(scale)
+        mesh_obj.export(str(final_glb))
         print(f"Exported {final_glb.name} ({final_glb.stat().st_size} bytes)", flush=True)
         final_files.append(final_glb)
 
