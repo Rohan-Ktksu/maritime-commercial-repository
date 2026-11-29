@@ -1,8 +1,10 @@
-"""Automated Colab Pro A100/L4 GPU builder for All-Domain Maritime Survival Vest .GLB meshes."""
+"""Automated Colab Pro L4 GPU builder for All-Domain Maritime Survival Vest .GLB meshes."""
 
 from __future__ import annotations
 
 import gc
+import os
+import re
 import subprocess
 import sys
 import urllib.request
@@ -17,6 +19,43 @@ OUT_DIR = Path("/content/vest_glb_exports")
 def run(cmd: str, cwd: Path | None = None) -> None:
     print(f"+ {cmd}", flush=True)
     subprocess.run(cmd, shell=True, check=True, cwd=str(cwd) if cwd else None)
+
+
+def ensure_basicsr_py313() -> None:
+    bsr_dir = Path("/content/BasicSR")
+    if not bsr_dir.exists():
+        run(f"git clone -q --depth 1 https://github.com/xinntao/BasicSR.git {bsr_dir}")
+    sp = bsr_dir / "setup.py"
+    txt = sp.read_text()
+    txt = re.sub(
+        r"def get_version\(\):[\s\S]*?return locals\(\)\[[^\]]+\]",
+        "def get_version():\n    return '1.4.2'",
+        txt,
+    )
+    sp.write_text(txt)
+    for fp in bsr_dir.rglob("*.py"):
+        src = fp.read_text(errors="ignore")
+        if "torchvision.transforms.functional_tensor" in src:
+            fp.write_text(src.replace("torchvision.transforms.functional_tensor", "torchvision.transforms.functional"))
+    run("pip install -q pymeshlab addict yapf")
+    run(f"pip install -q --no-build-isolation --no-deps {bsr_dir}")
+    run("pip install -q --no-deps realesrgan")
+
+
+def patch_no_bpy() -> None:
+    mu = REPO_DIR / "hy3dpaint" / "DifferentiableRenderer" / "mesh_utils.py"
+    src = mu.read_text()
+    if "except ImportError:\n    bpy = None" not in src:
+        src = src.replace("import bpy", "try:\n    import bpy\nexcept ImportError:\n    bpy = None", 1)
+        src += (
+            "\n\nif bpy is None:\n"
+            "    import trimesh as _trimesh\n"
+            "    def convert_obj_to_glb(obj_path, glb_path, *args, **kwargs):\n"
+            "        _m = _trimesh.load(str(obj_path), process=False)\n"
+            "        _m.export(str(glb_path))\n"
+        )
+        mu.write_text(src)
+        print("Patched mesh_utils.py with pure-trimesh convert_obj_to_glb fallback.", flush=True)
 
 
 def main() -> None:
@@ -35,12 +74,23 @@ def main() -> None:
         "tqdm pytorch-lightning torchmetrics timm onnxruntime torchdiffeq pydantic",
         cwd=REPO_DIR,
     )
+    ensure_basicsr_py313()
     run("pip install -e . --no-build-isolation -q", cwd=REPO_DIR / "hy3dpaint" / "custom_rasterizer")
     run(
         "python -c \"import torch; from torch.utils.cpp_extension import load; "
         "load(name='mesh_inpaint_processor', sources=['mesh_inpaint_processor.cpp'], verbose=True)\"",
         cwd=REPO_DIR / "hy3dpaint" / "DifferentiableRenderer",
     )
+    patch_no_bpy()
+
+    ckpt = REPO_DIR / "hy3dpaint" / "ckpt" / "RealESRGAN_x4plus.pth"
+    ckpt.parent.mkdir(parents=True, exist_ok=True)
+    if not ckpt.exists():
+        print("Downloading RealESRGAN_x4plus.pth...", flush=True)
+        urllib.request.urlretrieve(
+            "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+            ckpt,
+        )
 
     targets = {
         "hybrid_vest_real.glb": "01_all_domain_hybrid_vest.jpg",
@@ -53,11 +103,11 @@ def main() -> None:
         urllib.request.urlretrieve(f"{BASE_URL}/{jpg_name}", dst)
         print(f"Downloaded {jpg_name}: {dst.stat().st_size} bytes", flush=True)
 
-    import os
-
     os.chdir(str(REPO_DIR))
-    sys.path.insert(0, str(REPO_DIR / "hy3dshape"))
-    sys.path.insert(0, str(REPO_DIR / "hy3dpaint"))
+    if str(REPO_DIR / "hy3dshape") not in sys.path:
+        sys.path.insert(0, str(REPO_DIR / "hy3dshape"))
+    if str(REPO_DIR / "hy3dpaint") not in sys.path:
+        sys.path.insert(0, str(REPO_DIR / "hy3dpaint"))
 
     import torch
     import trimesh
