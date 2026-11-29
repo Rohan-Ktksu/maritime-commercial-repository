@@ -48,7 +48,7 @@ from vest_controller import (  # noqa: E402
 
 app = FastAPI(
     title="All-Domain Maritime Survival Vest API",
-    version="4.0.0",
+    version="4.1.0",
     description="Python & FastAPI backend powering live Cospas-Sarsat 406 MHz, AIS Class M, VHF DSC, Covert CSAR, and LoRa Mesh simulations.",
 )
 

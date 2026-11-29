@@ -9,6 +9,7 @@ import {
   Cpu,
   Eye,
   Layers,
+  Loader2,
   Maximize2,
   Pause,
   Play,
@@ -106,54 +107,53 @@ const EXPLODED_SHEETS = [
   },
 ];
 
-// Maps each module ID to its best studio angle and 3D camera target (plane coords: x in [-0.75, 0.75], y in [-1.0, 1.0])
 const ZONE_FOCUS_MAP = {
   collar_beacon: {
     shortLabel: "Collar Beacon",
     angleIdx: 1,
     uv: [0.67, 0.24],
-    camDist: 1.35,
-    camOffset: [0.22, 0.14],
+    camDist: 1.45,
+    camOffset: [0.16, 0.08],
     telemetry: "406 MHz (5W) + AIS 972 + ChaCha20",
   },
   flare_siren_strobe: {
     shortLabel: "Flare & Strobe",
     angleIdx: 1,
     uv: [0.58, 0.19],
-    camDist: 1.25,
-    camOffset: [0.18, 0.12],
+    camDist: 1.38,
+    camOffset: [0.12, 0.08],
     telemetry: "Dual White/IR Strobe + 110dB Siren + Mk79",
   },
   chest_ecg: {
     shortLabel: "Chest ECG",
     angleIdx: 1,
     uv: [0.44, 0.35],
-    camDist: 1.32,
-    camOffset: [-0.14, 0.08],
+    camDist: 1.42,
+    camOffset: [-0.10, 0.06],
     telemetry: "Dry-Contact Titanium ECG + Sapphire PPG",
   },
   fo_hydration: {
     shortLabel: "FO Hydration",
     angleIdx: 2,
     uv: [0.72, 0.58],
-    camDist: 1.38,
-    camOffset: [0.24, -0.05],
+    camDist: 1.48,
+    camOffset: [0.18, -0.04],
     telemetry: "2.0L Passive Forward-Osmosis + Silicone Tube",
   },
   thermal_med: {
     shortLabel: "Thermal Med",
     angleIdx: 1,
     uv: [0.65, 0.74],
-    camDist: 1.28,
-    camOffset: [0.20, -0.10],
+    camDist: 1.38,
+    camOffset: [0.14, -0.06],
     telemetry: "Aluminized Aerogel + 18-22°C PCM + neffy",
   },
   shell_buoyancy: {
     shortLabel: "SOLAS 275N",
     angleIdx: 1,
     uv: [0.50, 0.50],
-    camDist: 1.75,
-    camOffset: [0.28, 0.04],
+    camDist: 1.9,
+    camOffset: [0.18, 0.02],
     telemetry: "500D Cordura Cover / 275N TPU Bladder",
   },
 };
@@ -161,8 +161,11 @@ const ZONE_FOCUS_MAP = {
 const PLANE_W = 1.5;
 const PLANE_H = 2.0;
 
-function uvToWorld(u, v, z = 0.22) {
-  return new THREE.Vector3((u - 0.5) * PLANE_W, (0.5 - v) * PLANE_H, z);
+function uvToWorld(u, v, z = 0.08) {
+  const x = (u - 0.5) * PLANE_W;
+  const y = (0.5 - v) * PLANE_H;
+  const curveZ = Math.cos((u - 0.5) * 1.35) * 0.12 - 0.08 + z;
+  return new THREE.Vector3(x, y, curveZ);
 }
 
 function createShadowTexture() {
@@ -172,8 +175,8 @@ function createShadowTexture() {
   c.height = size;
   const ctx = c.getContext("2d");
   const g = ctx.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, size / 2);
-  g.addColorStop(0, "rgba(15, 23, 42, 0.22)");
-  g.addColorStop(0.55, "rgba(15, 23, 42, 0.08)");
+  g.addColorStop(0, "rgba(15, 23, 42, 0.20)");
+  g.addColorStop(0.55, "rgba(15, 23, 42, 0.07)");
   g.addColorStop(1, "rgba(15, 23, 42, 0.0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
@@ -182,67 +185,67 @@ function createShadowTexture() {
   return tex;
 }
 
+// Smooth cylindrical torso bow ONLY (no cliff vertex spikes along antennas or pouch borders!)
 const VERTEX_SHADER = `
-  uniform sampler2D uDepthMap;
-  uniform float uDepthScale;
   varying vec2 vUv;
-  varying float vDepth;
-  varying vec3 vViewPos;
+  varying vec3 vObjViewDir;
 
   void main() {
     vUv = uv;
-    // 5-tap wide smooth sample removes 8-bit quantization contour stepping on smooth fabric curves
-    vec2 px = vec2(1.0 / 896.0, 1.0 / 1200.0) * 3.0;
-    float dC = texture2D(uDepthMap, uv).r;
-    float d = (
-      dC * 2.0 +
-      texture2D(uDepthMap, uv + vec2(px.x, 0.0)).r +
-      texture2D(uDepthMap, uv - vec2(px.x, 0.0)).r +
-      texture2D(uDepthMap, uv + vec2(0.0, px.y)).r +
-      texture2D(uDepthMap, uv - vec2(0.0, px.y)).r
-    ) / 6.0;
-    vDepth = dC;
-    float fg = max(0.0, d - 0.22);
-    float edgeCurve = pow(abs(uv.x - 0.5) * 2.0, 2.0) * 0.06;
-    vec3 displaced = position + normal * (fg * uDepthScale - edgeCurve * step(0.24, d));
-    vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
-    vViewPos = -mvPos.xyz;
-    gl_Position = projectionMatrix * mvPos;
+    // Gentle ergonomic garment curvature (zero silhouette tearing)
+    vec3 curved = position;
+    curved.z += cos((uv.x - 0.5) * 1.35) * 0.12 - 0.08;
+
+    // Camera position in object space for pixel-accurate relief parallax raymarching
+    vec4 camLocal = inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0);
+    vObjViewDir = normalize(camLocal.xyz - curved);
+
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(curved, 1.0);
   }
 `;
 
+// Multi-step Parallax Occlusion Relief Shader -> Zero sawtooth polygons & razor-sharp fabric detail
 const FRAGMENT_SHADER = `
   uniform sampler2D uColorMap;
   uniform sampler2D uDepthMap;
-  uniform vec2 uTexelSize;
-  uniform float uDepthScale;
+  uniform float uParallaxStrength;
   varying vec2 vUv;
-  varying float vDepth;
-  varying vec3 vViewPos;
+  varying vec3 vObjViewDir;
 
   void main() {
-    float alpha = smoothstep(0.21, 0.29, vDepth);
-    if (alpha < 0.04) discard;
+    // 10-step relief parallax raymarch across the normalized depth map
+    const int STEPS = 10;
+    float layerStep = 1.0 / float(STEPS);
+    vec2 P = (vObjViewDir.xy / max(abs(vObjViewDir.z), 0.45)) * uParallaxStrength;
+    vec2 deltaUv = P * layerStep;
 
-    vec4 texelColor = texture2D(uColorMap, vUv);
+    vec2 curUv = vUv + P * 0.35;
+    float curLayer = 1.0;
+    float d = texture2D(uDepthMap, clamp(curUv, 0.002, 0.998)).r;
 
-    // Derive smooth surface normal across a wide 4-texel kernel to prevent 8-bit normal banding
-    vec2 stepUv = uTexelSize * 4.5;
-    float dL = texture2D(uDepthMap, vUv - vec2(stepUv.x, 0.0)).r;
-    float dR = texture2D(uDepthMap, vUv + vec2(stepUv.x, 0.0)).r;
-    float dD = texture2D(uDepthMap, vUv - vec2(0.0, stepUv.y)).r;
-    float dU = texture2D(uDepthMap, vUv + vec2(0.0, stepUv.y)).r;
+    for (int i = 0; i < STEPS; i++) {
+      if (d >= curLayer) break;
+      curUv -= deltaUv;
+      curLayer -= layerStep;
+      d = texture2D(uDepthMap, clamp(curUv, 0.002, 0.998)).r;
+    }
 
-    vec3 n = normalize(vec3((dL - dR) * 1.4 * uDepthScale, (dD - dU) * 1.4 * uDepthScale, 0.08));
-    vec3 viewDir = normalize(vViewPos);
-    vec3 lightDir = normalize(vec3(0.45, 0.65, 1.0));
-    vec3 halfVec = normalize(lightDir + viewDir);
+    // Sub-step linear interpolation for smooth micro-parallax
+    vec2 prevUv = curUv + deltaUv;
+    float afterD = d - curLayer;
+    float beforeD = texture2D(uDepthMap, clamp(prevUv, 0.002, 0.998)).r - (curLayer + layerStep);
+    float denom = max(afterD - beforeD, 0.0001);
+    float w = clamp(afterD / denom, 0.0, 1.0);
+    vec2 finalUv = mix(curUv, prevUv, w);
 
-    float spec = pow(max(dot(n, halfVec), 0.0), 22.0) * 0.08;
-    float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0) * 0.05;
+    if (finalUv.x < 0.004 || finalUv.x > 0.996 || finalUv.y < 0.004 || finalUv.y > 0.996) discard;
 
-    vec3 litColor = texelColor.rgb + vec3(spec + fresnel);
-    gl_FragColor = vec4(litColor, alpha);
+    float finalDepth = texture2D(uDepthMap, finalUv).r;
+    float alpha = smoothstep(0.20, 0.28, finalDepth);
+    if (alpha < 0.05) discard;
+
+    vec4 col = texture2D(uColorMap, finalUv);
+    gl_FragColor = vec4(col.rgb, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -258,6 +261,7 @@ export default function SurvivalVest3D({
   const mountRef = useRef(null);
   const fileInputRef = useRef(null);
   const shaderMatRef = useRef(null);
+  const textureCacheRef = useRef(new Map());
   const cameraRef = useRef(null);
   const controlsRef = useRef(null);
   const camTweenRef = useRef(null);
@@ -269,11 +273,12 @@ export default function SurvivalVest3D({
   const [explodedIdx, setExplodedIdx] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
   const [zoomHud, setZoomHud] = useState(1.0);
+  const [texLoading, setTexLoading] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
   const [customGlbUrl, setCustomGlbUrl] = useState(null);
   const [customGlbName, setCustomGlbName] = useState("");
 
-  // Fallback 2D zoom state if WebGL is unavailable
+  // Fallback 2D zoom state if WebGL fails
   const [fallbackZoom, setFallbackZoom] = useState(1.0);
   const [fallbackOrigin, setFallbackOrigin] = useState("50% 50%");
 
@@ -303,7 +308,39 @@ export default function SurvivalVest3D({
     autoRotateRef.current = autoRotate;
   }, [autoRotate]);
 
-  // 1. Mount Three.js 3D Volumetric Depth-Sculpted / GLB Stage
+  // Preload helper so texture pairs swap atomically ONLY once both JPG & depth PNG finish downloading
+  const loadTexturePairAsync = (colorPath, depthPath) => {
+    const loader = new THREE.TextureLoader();
+    const cache = textureCacheRef.current;
+    const key = `${colorPath}|${depthPath}`;
+    if (cache.has(key)) return Promise.resolve(cache.get(key));
+
+    const loadOne = (url, isSrgb) =>
+      new Promise((resolve, reject) => {
+        loader.load(
+          url,
+          (tex) => {
+            if (isSrgb) {
+              tex.colorSpace = THREE.SRGBColorSpace;
+              tex.anisotropy = 8;
+            } else {
+              tex.minFilter = THREE.LinearFilter;
+            }
+            resolve(tex);
+          },
+          undefined,
+          reject
+        );
+      });
+
+    return Promise.all([loadOne(colorPath, true), loadOne(depthPath, false)]).then(([cTex, dTex]) => {
+      const pair = { cTex, dTex };
+      cache.set(key, pair);
+      return pair;
+    });
+  };
+
+  // 1. Mount Three.js Relief & GLB Canvas
   useEffect(() => {
     if (studioMode !== "garment" && studioMode !== "glb") return;
     const container = mountRef.current;
@@ -336,7 +373,7 @@ export default function SurvivalVest3D({
     scene.environment = envTex;
 
     const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 50);
-    camera.position.set(0.24, 0.06, 3.05);
+    camera.position.set(0.18, 0.04, 3.05);
     cameraRef.current = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -346,27 +383,25 @@ export default function SurvivalVest3D({
     controls.minDistance = 0.95;
     controls.maxDistance = 3.8;
     if (studioMode === "garment") {
-      controls.minAzimuthAngle = -0.38;
-      controls.maxAzimuthAngle = 0.38;
-      controls.minPolarAngle = 1.18;
-      controls.maxPolarAngle = 1.88;
+      controls.minAzimuthAngle = -0.34;
+      controls.maxAzimuthAngle = 0.34;
+      controls.minPolarAngle = 1.24;
+      controls.maxPolarAngle = 1.84;
     }
-    controls.target.set(0, 0.05, 0.18);
+    controls.target.set(0, 0.04, 0.04);
     controlsRef.current = controls;
 
-    // Soft studio contact shadow below the 3D jacket
     const shadowMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(1.75, 1.75),
       new THREE.MeshBasicMaterial({ map: createShadowTexture(), transparent: true, depthWrite: false })
     );
     shadowMesh.rotation.x = -Math.PI / 2;
-    shadowMesh.position.set(0, -1.03, 0.16);
+    shadowMesh.position.set(0, -1.03, 0.06);
     scene.add(shadowMesh);
 
     let customGroup = null;
     if (studioMode === "garment") {
-      const geo = new THREE.PlaneGeometry(PLANE_W, PLANE_H, 240, 320);
-      const texLoader = new THREE.TextureLoader();
+      const geo = new THREE.PlaneGeometry(PLANE_W, PLANE_H, 64, 64);
       const blankTex = new THREE.DataTexture(new Uint8Array([244, 246, 249, 255]), 1, 1);
       blankTex.needsUpdate = true;
 
@@ -374,8 +409,7 @@ export default function SurvivalVest3D({
         uniforms: {
           uColorMap: { value: blankTex },
           uDepthMap: { value: blankTex },
-          uTexelSize: { value: new THREE.Vector2(1 / 896, 1 / 1200) },
-          uDepthScale: { value: 0.44 },
+          uParallaxStrength: { value: 0.065 },
         },
         vertexShader: VERTEX_SHADER,
         fragmentShader: FRAGMENT_SHADER,
@@ -384,18 +418,12 @@ export default function SurvivalVest3D({
         toneMapped: true,
       });
       shaderMatRef.current = mat;
+      scene.add(new THREE.Mesh(geo, mat));
 
-      const mesh = new THREE.Mesh(geo, mat);
-      scene.add(mesh);
-
-      // Load initial textures immediately
-      const cTex = texLoader.load(`/designs/${displayedPhotoFile}`);
-      cTex.colorSpace = THREE.SRGBColorSpace;
-      cTex.anisotropy = 8;
-      const dTex = texLoader.load(`/designs/${displayedDepthFile}`);
-      dTex.minFilter = THREE.LinearFilter;
-      mat.uniforms.uColorMap.value = cTex;
-      mat.uniforms.uDepthMap.value = dTex;
+      // Background pre-warm all 6 textures so switching Merchant / CSAR / Side / Rear is instantaneous!
+      [...STUDIO_ANGLES, ...VARIANT_MODES.filter((v) => v.file)].forEach((item) => {
+        loadTexturePairAsync(`/designs/${item.file}`, `/designs/${item.depthFile}`).catch(() => {});
+      });
     } else if (studioMode === "glb" && customGlbUrl) {
       scene.add(new THREE.HemisphereLight(0xffffff, 0xdce4ee, 1.0));
       const key = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -444,10 +472,10 @@ export default function SurvivalVest3D({
       const t = clock.getElapsedTime();
 
       if (autoRotateRef.current && studioMode === "garment" && !camTweenRef.current) {
-        const orbitAngle = Math.sin(t * 0.85) * 0.32;
+        const orbitAngle = Math.sin(t * 0.9) * 0.28;
         camera.position.x = Math.sin(orbitAngle) * 2.95;
-        camera.position.z = Math.cos(orbitAngle) * 2.95 + 0.16;
-        camera.position.y = 0.08 + Math.cos(t * 0.5) * 0.06;
+        camera.position.z = Math.cos(orbitAngle) * 2.95 + 0.04;
+        camera.position.y = 0.05 + Math.cos(t * 0.55) * 0.05;
       }
 
       if (camTweenRef.current) {
@@ -461,19 +489,17 @@ export default function SurvivalVest3D({
       controls.update();
       renderer.render(scene, camera);
 
-      // Update zoom HUD cleanly
       const dist = camera.position.distanceTo(controls.target);
-      const nextZoom = Math.max(0.8, Math.min(3.0, Number((2.6 / Math.max(dist, 0.5)).toFixed(1))));
+      const nextZoom = Math.max(0.8, Math.min(3.0, Number((2.9 / Math.max(dist, 0.5)).toFixed(1))));
       setZoomHud((prev) => (prev === nextZoom ? prev : nextZoom));
 
-      // Project 3D world positions onto HTML hotspot pins every frame!
       if (studioMode === "garment") {
         const w = container.clientWidth || width;
         const h = container.clientHeight || height;
         activePinsRef.current.forEach((pin, idx) => {
           const el = pinElsRef.current[idx];
           if (!el) return;
-          projVec.copy(uvToWorld(pin.uv[0], pin.uv[1], 0.25));
+          projVec.copy(uvToWorld(pin.uv[0], pin.uv[1], 0.06));
           projVec.project(camera);
           const sx = (projVec.x * 0.5 + 0.5) * w;
           const sy = (-projVec.y * 0.5 + 0.5) * h;
@@ -499,21 +525,26 @@ export default function SurvivalVest3D({
     };
   }, [studioMode, customGlbUrl, webglFailed]);
 
-  // 2. Smoothly swap textures inside live Three.js volumetric shader without remounting WebGL!
+  // 2. Atomic texture swap — keeps current vest rendered cleanly until BOTH color + depth PNG are decoded
   useEffect(() => {
     if (studioMode !== "garment" || !shaderMatRef.current || !displayedDepthFile) return;
-    const texLoader = new THREE.TextureLoader();
-    const cTex = texLoader.load(`/designs/${displayedPhotoFile}`);
-    cTex.colorSpace = THREE.SRGBColorSpace;
-    cTex.anisotropy = 8;
-    const dTex = texLoader.load(`/designs/${displayedDepthFile}`);
-    dTex.minFilter = THREE.LinearFilter;
-
-    shaderMatRef.current.uniforms.uColorMap.value = cTex;
-    shaderMatRef.current.uniforms.uDepthMap.value = dTex;
+    let cancelled = false;
+    setTexLoading(true);
+    loadTexturePairAsync(`/designs/${displayedPhotoFile}`, `/designs/${displayedDepthFile}`)
+      .then(({ cTex, dTex }) => {
+        if (cancelled || !shaderMatRef.current) return;
+        shaderMatRef.current.uniforms.uColorMap.value = cTex;
+        shaderMatRef.current.uniforms.uDepthMap.value = dTex;
+        setTexLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) setTexLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [displayedPhotoFile, displayedDepthFile, studioMode]);
 
-  // Step through 4 angles automatically while orbiting when autoRotate is ON
   useEffect(() => {
     if (!autoRotate || studioMode !== "garment" || variantId !== "hybrid") return;
     const id = setInterval(() => {
@@ -522,7 +553,6 @@ export default function SurvivalVest3D({
     return () => clearInterval(id);
   }, [autoRotate, studioMode, variantId]);
 
-  // Bi-directional focus used by Hotspot Pins & Right Inspector Pills!
   const focusOnZone = (zoneId) => {
     if (onSelectZone) onSelectZone(zoneId);
     setAutoRotate(false);
@@ -550,7 +580,7 @@ export default function SurvivalVest3D({
       return;
     }
 
-    const target = uvToWorld(cfg.uv[0], cfg.uv[1], 0.24);
+    const target = uvToWorld(cfg.uv[0], cfg.uv[1], 0.05);
     const pos = new THREE.Vector3(
       target.x + cfg.camOffset[0],
       target.y + cfg.camOffset[1],
@@ -572,8 +602,8 @@ export default function SurvivalVest3D({
     setFallbackZoom(1.0);
     setFallbackOrigin("50% 50%");
     camTweenRef.current = {
-      pos: new THREE.Vector3(0.24, 0.06, 3.05),
-      target: new THREE.Vector3(0, 0.05, 0.18),
+      pos: new THREE.Vector3(0.18, 0.04, 3.05),
+      target: new THREE.Vector3(0, 0.04, 0.04),
     };
   };
 
@@ -583,8 +613,8 @@ export default function SurvivalVest3D({
     setVariantId(v.id);
     if (onModeChange) onModeChange(v.modeVal);
     camTweenRef.current = {
-      pos: new THREE.Vector3(0.20, 0.05, 3.05),
-      target: new THREE.Vector3(0, 0.05, 0.18),
+      pos: new THREE.Vector3(0.14, 0.04, 3.05),
+      target: new THREE.Vector3(0, 0.04, 0.04),
     };
   };
 
@@ -614,7 +644,7 @@ export default function SurvivalVest3D({
                 studioMode === "garment" ? "bg-[#1D1D1F] text-white" : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Camera className="w-3.5 h-3.5" /> 3D Volumetric Studio
+              <Camera className="w-3.5 h-3.5" /> 3D Studio Garment
             </button>
             <button
               onClick={() => {
@@ -685,7 +715,7 @@ export default function SurvivalVest3D({
           </div>
         </div>
 
-        {/* Stage Viewport: WebGL 3D Volumetric Depth Stage OR 2×2 Cutaway / Non-WebGL Fallback */}
+        {/* Stage Viewport: WebGL Parallax Relief OR 2×2 Cutaway */}
         {(studioMode === "garment" || studioMode === "glb") && !webglFailed ? (
           <div className="relative w-full h-[500px] sm:h-[600px] bg-[#f4f6f9] overflow-hidden">
             <div
@@ -699,7 +729,13 @@ export default function SurvivalVest3D({
               className="w-full h-full cursor-grab active:cursor-grabbing"
             />
 
-            {/* 3D Projected Numbered Subsystem Pins (Synced at 60fps to WebGL Camera!) */}
+            {texLoading && (
+              <div className="absolute top-16 right-4 z-20 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-mono text-slate-600 border border-slate-200 shadow-sm">
+                <Loader2 className="w-3 h-3 animate-spin text-[#0066CC]" /> Updating...
+              </div>
+            )}
+
+            {/* 3D Projected Numbered Subsystem Pins */}
             {studioMode === "garment" &&
               activePins.map((pin, i) => {
                 const isSelected = selectedZone === pin.id;
@@ -732,7 +768,6 @@ export default function SurvivalVest3D({
                 );
               })}
 
-            {/* Telemetry & Zoom HUD */}
             {zoomHud > 1.25 && activeTelemetry && (
               <div className="absolute top-20 left-4 z-20 hidden sm:flex items-center gap-2 rounded-full bg-[#1D1D1F]/90 backdrop-blur px-3.5 py-1.5 text-white text-[11px] font-mono shadow-lg">
                 <Cpu className="w-3.5 h-3.5 text-sky-400" />
@@ -800,8 +835,8 @@ export default function SurvivalVest3D({
                     setVariantId("hybrid");
                     setAngleIdx(idx);
                     camTweenRef.current = {
-                      pos: new THREE.Vector3(0.24, 0.04, 2.75),
-                      target: new THREE.Vector3(0, 0.02, 0.18),
+                      pos: new THREE.Vector3(0.18, 0.04, 3.05),
+                      target: new THREE.Vector3(0, 0.04, 0.04),
                     };
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
@@ -883,9 +918,9 @@ export default function SurvivalVest3D({
         </div>
 
         <div className="mt-5 pt-3 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
-          <span>3D Depth Relief WebGL + Custom .GLB</span>
+          <span>Parallax Relief WebGL + Custom .GLB</span>
           <span className="flex items-center gap-1 text-[#0066CC] font-medium">
-            <Maximize2 className="w-3.5 h-3.5" /> Studio V4.0
+            <Maximize2 className="w-3.5 h-3.5" /> Studio V4.1
           </span>
         </div>
       </div>
