@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir -r webapp/backend/requirements.txt
 COPY firmware/ ./firmware/
 COPY docs/ ./docs/
 COPY designs/ ./designs/
+COPY colab/ ./colab/
 COPY presentation/ ./presentation/
 COPY webapp/backend/ ./webapp/backend/
 COPY --from=frontend-build /app/frontend/dist ./webapp/frontend/dist

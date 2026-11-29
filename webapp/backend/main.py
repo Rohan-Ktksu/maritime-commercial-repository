@@ -17,6 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 FIRMWARE_DIR = REPO_ROOT / "firmware"
 DESIGNS_DIR = REPO_ROOT / "designs"
 DOCS_DIR = REPO_ROOT / "docs"
+COLAB_DIR = REPO_ROOT / "colab"
 PPT_PATH = REPO_ROOT / "presentation" / "All_Domain_Maritime_Survival_Vest_Presentation.pptx"
 FRONTEND_DIST = REPO_ROOT / "webapp" / "frontend" / "dist"
 
@@ -403,6 +404,9 @@ if DESIGNS_DIR.exists():
 
 if DOCS_DIR.exists():
     app.mount("/docs-files", StaticFiles(directory=str(DOCS_DIR)), name="docs-files")
+
+if COLAB_DIR.exists():
+    app.mount("/colab-files", StaticFiles(directory=str(COLAB_DIR)), name="colab-files")
 
 if FRONTEND_DIST.exists():
     app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")
