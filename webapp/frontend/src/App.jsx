@@ -21,22 +21,22 @@ export default function App() {
       {/* Clinical Glassmorphic Sticky Navbar */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#1D1D1F] flex items-center justify-center shadow-sm">
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#1D1D1F] flex items-center justify-center shadow-sm shrink-0">
               <Anchor className="w-4 h-4 text-white" />
             </div>
-            <div>
+            <div className="whitespace-nowrap">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold tracking-tight text-[#1D1D1F]">MARITIME SURVIVAL LAB</span>
                 <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-[#0066CC] border border-sky-200">
-                  V3.1
+                  V4.0
                 </span>
               </div>
-              <div className="text-[11px] text-slate-500 font-mono">Photorealistic Studio & Clinical Telemetry</div>
+              <div className="text-[11px] text-slate-500 font-mono">3D Volumetric Garment & Telemetry Studio</div>
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-1 rounded-full bg-slate-100/90 p-1 border border-slate-200/70 text-xs font-medium text-slate-600">
+          <nav className="hidden lg:flex items-center gap-1 rounded-full bg-slate-100/90 p-1 border border-slate-200/70 text-xs font-medium text-slate-600 whitespace-nowrap">
             <a href="#vest-3d" className="px-3.5 py-1.5 rounded-full hover:bg-white hover:text-[#1D1D1F] transition">
               3D Studio
             </a>
@@ -72,7 +72,7 @@ export default function App() {
             <div className="max-w-3xl space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-medium shadow-sm">
                 <span className="w-2 h-2 rounded-full bg-[#0066CC]" />
-                VERSION 3.0 • PHOTOREALISTIC STUDIO SHOWCASE • SOLAS 275N + MILITARY CSAR
+                VERSION 4.0 • WEBGL 3D VOLUMETRIC DEPTH STUDIO • SOLAS 275N + MILITARY CSAR
               </div>
               <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#1D1D1F] leading-[1.1]">
                 All-Domain Maritime Survival Jacket
@@ -135,9 +135,9 @@ export default function App() {
       <footer className="border-t border-slate-200 bg-white mt-16 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <span className="font-semibold text-[#1D1D1F]">
-            All-Domain Maritime Survival Jacket — Version 3.0 Photorealistic Studio
+            All-Domain Maritime Survival Jacket — Version 4.0 3D Volumetric Studio
           </span>
-          <span className="font-mono">Archived in git: v1.0 & v2.0 • FastAPI + React + Studio 360°</span>
+          <span className="font-mono">Archived: v1.0, v2.0, v3.1 • FastAPI + React + Three.js Depth Shader</span>
         </div>
       </footer>
     </div>
