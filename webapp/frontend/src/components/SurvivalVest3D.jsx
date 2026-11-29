@@ -277,6 +277,20 @@ export default function SurvivalVest3D({
   const [webglFailed, setWebglFailed] = useState(false);
   const [customGlbUrl, setCustomGlbUrl] = useState(null);
   const [customGlbName, setCustomGlbName] = useState("");
+  const [simInflated, setSimInflated] = useState(false);
+
+  // Auto-detect neural .GLB asset if exported from Colab into public/models/ or designs/
+  useEffect(() => {
+    fetch("/designs/hybrid_vest_real.glb", { method: "HEAD" })
+      .then((r) => {
+        if (r.ok && r.headers.get("content-type")?.includes("gltf")) {
+          setCustomGlbUrl("/designs/hybrid_vest_real.glb");
+          setCustomGlbName("hybrid_vest_real.glb");
+          setStudioMode("glb");
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Fallback 2D zoom state if WebGL fails
   const [fallbackZoom, setFallbackZoom] = useState(1.0);
@@ -400,6 +414,8 @@ export default function SurvivalVest3D({
     scene.add(shadowMesh);
 
     let customGroup = null;
+    let glbBaseScale = 1;
+    let glbStrobeLight = null;
     if (studioMode === "garment") {
       const geo = new THREE.PlaneGeometry(PLANE_W, PLANE_H, 64, 64);
       const blankTex = new THREE.DataTexture(new Uint8Array([244, 246, 249, 255]), 1, 1);
@@ -437,14 +453,18 @@ export default function SurvivalVest3D({
         const center = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 1.75 / maxDim;
-        customGroup.scale.setScalar(scale);
-        customGroup.position.sub(center.multiplyScalar(scale));
+        glbBaseScale = 1.75 / maxDim;
+        customGroup.scale.setScalar(glbBaseScale);
+        customGroup.position.sub(center.multiplyScalar(glbBaseScale));
         customGroup.position.y += 0.02;
         scene.add(customGroup);
         controls.target.set(0, 0, 0);
-        camera.position.set(0.35, 0.25, 2.75);
+        camera.position.set(0.35, 0.22, 2.75);
       });
+
+      glbStrobeLight = new THREE.PointLight(0xffffff, 0, 4);
+      glbStrobeLight.position.set(0.25, 0.72, 0.35);
+      scene.add(glbStrobeLight);
     }
 
     const handleResize = () => {
@@ -476,6 +496,22 @@ export default function SurvivalVest3D({
         camera.position.x = Math.sin(orbitAngle) * 2.95;
         camera.position.z = Math.cos(orbitAngle) * 2.95 + 0.04;
         camera.position.y = 0.05 + Math.cos(t * 0.55) * 0.05;
+      }
+
+      if (autoRotateRef.current && studioMode === "glb" && customGroup) {
+        customGroup.rotation.y += 0.008;
+      }
+
+      if (studioMode === "glb" && customGroup) {
+        const targetMult = simInflated ? 1.07 : 1.0;
+        const targetX = glbBaseScale * (simInflated ? 1.1 : 1.0);
+        const targetZ = glbBaseScale * (simInflated ? 1.18 : 1.0);
+        customGroup.scale.x += (targetX - customGroup.scale.x) * 0.08;
+        customGroup.scale.y += (glbBaseScale * targetMult - customGroup.scale.y) * 0.08;
+        customGroup.scale.z += (targetZ - customGroup.scale.z) * 0.08;
+        if (glbStrobeLight) {
+          glbStrobeLight.intensity = simInflated && Math.sin(t * Math.PI * 2) > 0.7 ? 3.5 : 0;
+        }
       }
 
       if (camTweenRef.current) {
@@ -776,7 +812,17 @@ export default function SurvivalVest3D({
             )}
 
             <div className="absolute bottom-3.5 right-3.5 z-20 flex items-center gap-2 rounded-full bg-white/95 backdrop-blur px-3 py-1 border border-slate-200/90 shadow-sm text-xs">
-              {studioMode === "garment" && variantId === "hybrid" && (
+              {studioMode === "glb" && (
+                <button
+                  onClick={() => setSimInflated((v) => !v)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
+                    simInflated ? "bg-orange-600 text-white" : "bg-orange-50 text-orange-700 hover:bg-orange-100"
+                  }`}
+                >
+                  {simInflated ? "CO2 Inflated (275N)" : "Simulate CO2 + Strobe"}
+                </button>
+              )}
+              {(studioMode === "glb" || (studioMode === "garment" && variantId === "hybrid")) && (
                 <button
                   onClick={() => setAutoRotate((v) => !v)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 transition ${
