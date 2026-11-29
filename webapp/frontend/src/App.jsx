@@ -78,7 +78,7 @@ export default function App() {
                 All-Domain Maritime Survival Jacket
               </h1>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                True full-360° PBR-textured 3D meshes (`0.62 m` metric scale) reconstructed via Hunyuan3D-2.1. Orbit
+                True full-360° PBR-textured 3D meshes (0.62 m metric scale) reconstructed via Hunyuan3D-2.1. Orbit
                 around every angle, trigger the live{" "}
                 <span className="font-semibold text-[#1D1D1F]">275N CO2 Inflation & Strobe Simulation</span>, inspect{" "}
                 <span className="font-semibold text-[#0066CC]">1:1 Physical Dimensions</span>, and switch between Hybrid

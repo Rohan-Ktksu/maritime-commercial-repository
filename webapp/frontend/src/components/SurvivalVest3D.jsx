@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   Box,
   Camera,
@@ -55,42 +56,42 @@ const EXPLODED_SHEETS = [
   { id: "electronics_pcb", label: "IP68 Dual-Band PCB", file: "06_wearable_electronics_module_cutaway.jpg" },
 ];
 
-// Camera viewpoints in normalized Three.js 3D space (vest height scaled to ~1.85 units centered at origin)
+// Camera viewpoints in normalized Three.js 3D space (vest height scaled to ~1.24 units centered comfortably below toolbar)
 const ZONE_FOCUS_MAP = {
   collar_beacon: {
     shortLabel: "Collar Beacon",
-    camPos: [0.62, 0.78, 1.38],
-    target: [0.08, 0.48, 0.02],
+    camPos: [0.48, 0.56, 1.38],
+    target: [0.06, 0.34, 0.02],
     telemetry: "406 MHz (5W) + AIS 972 + ChaCha20",
   },
   flare_siren_strobe: {
     shortLabel: "Flare & Strobe",
-    camPos: [-0.45, 0.72, 1.32],
-    target: [0.02, 0.46, 0.06],
+    camPos: [-0.36, 0.52, 1.32],
+    target: [0.02, 0.32, 0.04],
     telemetry: "Dual White/IR Strobe + 110dB Siren + Mk79",
   },
   chest_ecg: {
     shortLabel: "Chest ECG",
-    camPos: [-0.15, 0.34, 1.45],
-    target: [0.0, 0.24, 0.08],
+    camPos: [-0.12, 0.24, 1.42],
+    target: [0.0, 0.16, 0.05],
     telemetry: "Dry-Contact Titanium ECG + Sapphire PPG",
   },
   fo_hydration: {
     shortLabel: "FO Hydration",
-    camPos: [-1.45, -0.05, 1.05],
-    target: [-0.24, -0.18, 0.04],
+    camPos: [-1.15, -0.05, 1.05],
+    target: [-0.16, -0.14, 0.04],
     telemetry: "2.0L Passive Forward-Osmosis + Silicone Tube",
   },
   thermal_med: {
     shortLabel: "Thermal Med",
-    camPos: [0.65, -0.34, 1.38],
-    target: [0.16, -0.34, 0.08],
+    camPos: [0.52, -0.26, 1.38],
+    target: [0.12, -0.26, 0.06],
     telemetry: "Aluminized Aerogel + 18-22°C PCM + neffy",
   },
   shell_buoyancy: {
     shortLabel: "SOLAS 275N",
-    camPos: [0.42, 0.16, 2.45],
-    target: [0.0, 0.02, 0.0],
+    camPos: [0.42, 0.14, 2.68],
+    target: [0.0, 0.04, 0.0],
     telemetry: "500D Cordura Cover / 275N TPU Bladder",
   },
 };
@@ -195,10 +196,10 @@ export default function SurvivalVest3D({
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTex = pmremGenerator.fromScene(new RoomEnvironment(renderer), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = 0.72;
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.05, 60);
-    camera.position.set(0.42, 0.16, 2.45);
+    camera.position.set(0.42, 0.14, 2.68);
     cameraRef.current = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -206,27 +207,27 @@ export default function SurvivalVest3D({
     controls.dampingFactor = 0.07;
     controls.enablePan = true;
     controls.minDistance = 0.75;
-    controls.maxDistance = 4.5;
-    controls.target.set(0, 0.02, 0);
+    controls.maxDistance = 4.8;
+    controls.target.set(0, 0.04, 0);
     controlsRef.current = controls;
 
     // Soft studio lighting + contact shadow floor
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xe2e8f0, 0.9));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xe2e8f0, 0.95));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
     keyLight.position.set(2.5, 4.2, 3.8);
     keyLight.castShadow = true;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xeef6ff, 0.9);
+    const rimLight = new THREE.DirectionalLight(0xeef6ff, 0.85);
     rimLight.position.set(-2.8, 2.4, -3.2);
     scene.add(rimLight);
 
     const shadowMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.9, 1.9),
+      new THREE.PlaneGeometry(1.75, 1.75),
       new THREE.MeshBasicMaterial({ map: createShadowTexture(), transparent: true, depthWrite: false })
     );
     shadowMesh.rotation.x = -Math.PI / 2;
-    shadowMesh.position.y = -0.96;
+    shadowMesh.position.y = -0.68;
     scene.add(shadowMesh);
 
     const holder = new THREE.Group();
@@ -240,13 +241,13 @@ export default function SurvivalVest3D({
       emissiveIntensity: 0,
       roughness: 0.2,
     });
-    const strobeOrb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 16), strobeOrbMat);
-    strobeOrb.position.set(0.18, 0.64, 0.22);
+    const strobeOrb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 16), strobeOrbMat);
+    strobeOrb.position.set(0.14, 0.43, 0.16);
     strobeOrb.visible = false;
     holder.add(strobeOrb);
 
-    const strobeLight = new THREE.PointLight(0xffffff, 0, 2.5);
-    strobeLight.position.set(0.18, 0.66, 0.28);
+    const strobeLight = new THREE.PointLight(0xffffff, 0, 2.2);
+    strobeLight.position.set(0.14, 0.45, 0.22);
     holder.add(strobeLight);
 
     // Pre-warm all 3 variant GLBs silently in background
@@ -329,7 +330,7 @@ export default function SurvivalVest3D({
       renderer.render(scene, camera);
 
       const dist = camera.position.distanceTo(controls.target);
-      const z = Math.max(0.6, Math.min(3.5, Number((2.45 / Math.max(dist, 0.4)).toFixed(1))));
+      const z = Math.max(0.6, Math.min(3.5, Number((2.68 / Math.max(dist, 0.4)).toFixed(1))));
       setZoomHud((prev) => (prev === z ? prev : z));
     };
     animate();
@@ -369,7 +370,23 @@ export default function SurvivalVest3D({
         if (child.isMesh) {
           child.castShadow = true;
           child.receiveShadow = true;
+          if (child.geometry) {
+            try {
+              const geom = child.geometry.clone();
+              geom.deleteAttribute("normal");
+              const welded = mergeVertices(geom, 1e-4);
+              welded.computeVertexNormals();
+              geom.dispose();
+              child.geometry = welded;
+            } catch {
+              child.geometry.computeVertexNormals();
+            }
+          }
           if (child.material) {
+            child.material.flatShading = false;
+            if (typeof child.material.roughness === "number") {
+              child.material.roughness = Math.max(child.material.roughness, 0.45);
+            }
             child.material.needsUpdate = true;
           }
         }
@@ -379,10 +396,10 @@ export default function SurvivalVest3D({
       const center = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
       const maxDim = Math.max(size.x, size.y, size.z) || 1;
-      const fitScale = 1.85 / maxDim;
+      const fitScale = 1.24 / maxDim;
       model.scale.setScalar(fitScale);
       model.position.sub(center.multiplyScalar(fitScale));
-      model.position.y += 0.02;
+      model.position.y -= 0.03;
       holder.add(model);
 
       const boxHelper = new THREE.BoxHelper(model, 0x0066cc);
@@ -445,8 +462,8 @@ export default function SurvivalVest3D({
     setVariantId("hybrid");
     if (modelHolderRef.current) modelHolderRef.current.rotation.y = 0;
     camTweenRef.current = {
-      pos: new THREE.Vector3(0.42, 0.16, 2.45),
-      target: new THREE.Vector3(0, 0.02, 0),
+      pos: new THREE.Vector3(0.42, 0.14, 2.68),
+      target: new THREE.Vector3(0, 0.04, 0),
     };
   };
 
@@ -458,8 +475,8 @@ export default function SurvivalVest3D({
     if (onModeChange) onModeChange(v.modeVal);
     if (modelHolderRef.current) modelHolderRef.current.rotation.y = 0;
     camTweenRef.current = {
-      pos: new THREE.Vector3(0.38, 0.14, 2.45),
-      target: new THREE.Vector3(0, 0.02, 0),
+      pos: new THREE.Vector3(0.38, 0.12, 2.68),
+      target: new THREE.Vector3(0, 0.04, 0),
     };
   };
 
@@ -551,7 +568,7 @@ export default function SurvivalVest3D({
             )}
 
             {showDims && (
-              <div className="absolute top-16 left-4 z-20 rounded-2xl bg-white/95 backdrop-blur px-3.5 py-2 border border-slate-200 shadow-sm text-[11px] font-mono text-slate-700 space-y-0.5">
+              <div className="absolute top-28 left-4 z-20 rounded-2xl bg-white/95 backdrop-blur px-3.5 py-2 border border-slate-200 shadow-sm text-[11px] font-mono text-slate-700 space-y-0.5">
                 <div className="text-[#0066CC] font-semibold">PHYSICAL DIMENSIONS (1:1 METRIC)</div>
                 <div>{customGlbName ? customGlbName : activeVariant.dimsCm}</div>
                 <div>Buoyancy: 275 N • FO Reserve: 2.0 L</div>
@@ -559,7 +576,7 @@ export default function SurvivalVest3D({
             )}
 
             {zoomHud > 1.35 && activeTelemetry && !showDims && (
-              <div className="absolute top-16 left-4 z-20 hidden sm:flex items-center gap-2 rounded-full bg-[#1D1D1F]/90 backdrop-blur px-3.5 py-1.5 text-white text-[11px] font-mono shadow-lg">
+              <div className="absolute top-28 left-4 z-20 hidden sm:flex items-center gap-2 rounded-full bg-[#1D1D1F]/90 backdrop-blur px-3.5 py-1.5 text-white text-[11px] font-mono shadow-lg">
                 <Cpu className="w-3.5 h-3.5 text-sky-400" />
                 <span>{activeTelemetry}</span>
               </div>
@@ -623,7 +640,7 @@ export default function SurvivalVest3D({
               <>
                 <button
                   onClick={() =>
-                    (camTweenRef.current = { pos: new THREE.Vector3(0, 0.1, 2.45), target: new THREE.Vector3(0, 0.02, 0) })
+                    (camTweenRef.current = { pos: new THREE.Vector3(0, 0.12, 2.68), target: new THREE.Vector3(0, 0.04, 0) })
                   }
                   className="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800"
                 >
@@ -631,7 +648,7 @@ export default function SurvivalVest3D({
                 </button>
                 <button
                   onClick={() =>
-                    (camTweenRef.current = { pos: new THREE.Vector3(2.45, 0.1, 0), target: new THREE.Vector3(0, 0.02, 0) })
+                    (camTweenRef.current = { pos: new THREE.Vector3(2.68, 0.12, 0), target: new THREE.Vector3(0, 0.04, 0) })
                   }
                   className="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800"
                 >
@@ -639,7 +656,7 @@ export default function SurvivalVest3D({
                 </button>
                 <button
                   onClick={() =>
-                    (camTweenRef.current = { pos: new THREE.Vector3(0, 0.1, -2.45), target: new THREE.Vector3(0, 0.02, 0) })
+                    (camTweenRef.current = { pos: new THREE.Vector3(0, 0.12, -2.68), target: new THREE.Vector3(0, 0.04, 0) })
                   }
                   className="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800"
                 >
@@ -647,7 +664,7 @@ export default function SurvivalVest3D({
                 </button>
                 <button
                   onClick={() =>
-                    (camTweenRef.current = { pos: new THREE.Vector3(-2.45, 0.1, 0), target: new THREE.Vector3(0, 0.02, 0) })
+                    (camTweenRef.current = { pos: new THREE.Vector3(-2.68, 0.12, 0), target: new THREE.Vector3(0, 0.04, 0) })
                   }
                   className="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800"
                 >
