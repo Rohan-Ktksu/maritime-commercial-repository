@@ -32,10 +32,10 @@ export default function App() {
         isNight ? "studio-bg-night text-slate-100" : "studio-bg-day text-[#1D1D1F]"
       }`}
     >
-      {/* Clinical Frosted-Glass Sticky Navbar */}
+      {/* Ultra-Minimal Translucent Floating Top Navbar */}
       <header
-        className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-colors duration-700 ${
-          isNight ? "border-slate-800/80 bg-[#060b15]/80" : "border-slate-200/70 bg-white/75"
+        className={`fixed top-0 inset-x-0 z-50 border-b backdrop-blur-md transition-colors duration-700 ${
+          isNight ? "border-slate-800/40 bg-[#050a14]/45" : "border-slate-200/40 bg-white/45"
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
@@ -57,11 +57,11 @@ export default function App() {
                       : "bg-sky-50 text-[#0066CC] border-sky-200"
                   }`}
                 >
-                  V7.0
+                  V8.0
                 </span>
               </div>
               <div className={`text-[11px] font-mono ${isNight ? "text-slate-400" : "text-slate-500"}`}>
-                Seamless 360° 3D Studio & Clinical Telemetry
+                Cinematic 360° 3D Studio & Telemetry
               </div>
             </div>
           </a>
@@ -188,9 +188,9 @@ export default function App() {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <span className={`font-semibold ${isNight ? "text-slate-100" : "text-[#1D1D1F]"}`}>
-            All-Domain Maritime Survival Jacket — Version 7.0 Seamless 360° 3D Scrollytelling Portal
+            All-Domain Maritime Survival Jacket — Version 8.0 Cinematic 360° 3D Experience
           </span>
-          <span className="font-mono">Archived: v1.0–v6.0 • FastAPI + React + Transparent Three.js PBR</span>
+          <span className="font-mono">Archived: v1.0–v7.0 • FastAPI + React + Scroll-Scrubbed Three.js PBR</span>
         </div>
       </footer>
     </div>

@@ -13,11 +13,25 @@ pre,
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Smooth ambient daylight/nighttime studio backgrounds */
+/* Cinematic Cyclorama Day / Night Studio Backdrops */
 .studio-bg-day {
-  background: radial-gradient(ellipse 85% 75% at 68% 42%, #ffffff 0%, #f4f6fa 48%, #e8edf5 100%);
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f3f6fa 44%, #e4ebf3 100%);
 }
 
 .studio-bg-night {
-  background: radial-gradient(ellipse 85% 75% at 68% 42%, #111f38 0%, #080f1d 52%, #04070e 100%);
+  background: radial-gradient(circle at 50% 42%, #13223b 0%, #070e1c 50%, #03060c 100%);
+}
+
+.display-watermark-day {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.14) 0%, rgba(15, 23, 42, 0.04) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.display-watermark-night {
+  background: linear-gradient(180deg, rgba(186, 230, 253, 0.16) 0%, rgba(56, 189, 248, 0.03) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
