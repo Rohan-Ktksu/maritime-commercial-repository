@@ -49,7 +49,7 @@ from vest_controller import (  # noqa: E402
 
 app = FastAPI(
     title="All-Domain Maritime Survival Vest API",
-    version="5.0.0",
+    version="6.0.0",
     description="Python & FastAPI backend powering live Cospas-Sarsat 406 MHz, AIS Class M, VHF DSC, Covert CSAR, and LoRa Mesh simulations.",
 )
 
@@ -111,6 +111,7 @@ def health() -> dict:
 def overview() -> dict:
     return {
         "project": "All-Domain Naval & Merchant Survival Vest",
+        "version": app.version,
         "repository": "https://github.com/Rohan-Ktksu/maritime-commercial-repository",
         "vest_hotspots": [
             {

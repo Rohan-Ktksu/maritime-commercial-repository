@@ -29,10 +29,10 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold tracking-tight text-[#1D1D1F]">MARITIME SURVIVAL LAB</span>
                 <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-[#0066CC] border border-sky-200">
-                  V5.0
+                  V6.0
                 </span>
               </div>
-              <div className="text-[11px] text-slate-500 font-mono">Full 360° 3D .GLB & Clinical Telemetry</div>
+              <div className="text-[11px] text-slate-500 font-mono">Ultra-HD 360° 3D .GLB & Clinical Telemetry</div>
             </div>
           </div>
 
@@ -72,17 +72,18 @@ export default function App() {
             <div className="max-w-3xl space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-medium shadow-sm">
                 <span className="w-2 h-2 rounded-full bg-[#0066CC]" />
-                VERSION 5.0 • FULL 360° REAL-LIFE 3D .GLB SIMULATION • SOLAS 275N + MILITARY CSAR
+                VERSION 6.0 • ULTRA-HD 95K-TRIANGLE PBR + NORMAL/AO .GLB • SEA-STATE 1.2M
               </div>
               <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#1D1D1F] leading-[1.1]">
                 All-Domain Maritime Survival Jacket
               </h1>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                True full-360° PBR-textured 3D meshes (0.62 m metric scale) reconstructed via Hunyuan3D-2.1. Orbit
-                around every angle, trigger the live{" "}
-                <span className="font-semibold text-[#1D1D1F]">275N CO2 Inflation & Strobe Simulation</span>, inspect{" "}
-                <span className="font-semibold text-[#0066CC]">1:1 Physical Dimensions</span>, and switch between Hybrid
-                Cutaway, Merchant SOLAS, and Military Covert CSAR models.
+                Ultra-HD full-360° PBR-textured 3D meshes (0.62 m metric scale, woven Cordura normal maps & ambient
+                occlusion) reconstructed via Hunyuan3D-2.1 on High-RAM GPU. Orbit around every angle, inspect floating 3D
+                subsystem pins, test <span className="font-semibold text-[#1D1D1F]">275N CO2 Inflation + Strobe</span>,
+                enable <span className="font-semibold text-[#0066CC]">Sea-State 1.2m Immersion</span> or{" "}
+                <span className="font-semibold text-[#1D1D1F]">Night Ops IR</span>, and switch between Hybrid Cutaway,
+                Merchant SOLAS, and Military Covert CSAR.
               </p>
             </div>
 
@@ -136,9 +137,9 @@ export default function App() {
       <footer className="border-t border-slate-200 bg-white mt-16 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <span className="font-semibold text-[#1D1D1F]">
-            All-Domain Maritime Survival Jacket — Version 5.0 Full-360° PBR .GLB Studio
+            All-Domain Maritime Survival Jacket — Version 6.0 Ultra-HD Full-360° PBR .GLB Studio
           </span>
-          <span className="font-mono">Archived: v1.0–v4.1 • FastAPI + React + Three.js GLTFLoader</span>
+          <span className="font-mono">Archived: v1.0–v5.0 • FastAPI + React + Three.js GLTFLoader</span>
         </div>
       </footer>
     </div>

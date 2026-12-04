@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   Box,
@@ -11,12 +10,15 @@ import {
   Eye,
   Layers,
   Loader2,
+  MapPin,
   Maximize2,
+  Moon,
   Pause,
   Play,
   RotateCcw,
   Ruler,
   Upload,
+  Waves,
   Zap,
 } from "lucide-react";
 
@@ -26,21 +28,21 @@ const GLB_VARIANTS = [
     label: "Hybrid Cutaway",
     modeVal: "overt",
     glbFile: "/designs/hybrid_vest_real.glb",
-    dimsCm: "62.0 × 40.2 × 30.0 cm",
+    dimsCm: "62.0 × 39.5 × 31.2 cm",
   },
   {
     id: "merchant",
     label: "Merchant SOLAS",
     modeVal: "overt",
     glbFile: "/designs/merchant_solas_real.glb",
-    dimsCm: "62.0 × 37.8 × 34.0 cm",
+    dimsCm: "62.0 × 38.2 × 31.2 cm",
   },
   {
     id: "csar",
     label: "Military Covert CSAR",
     modeVal: "covert",
     glbFile: "/designs/military_csar_real.glb",
-    dimsCm: "62.0 × 40.1 × 30.4 cm",
+    dimsCm: "62.0 × 39.2 × 32.2 cm",
   },
 ];
 
@@ -56,45 +58,79 @@ const EXPLODED_SHEETS = [
   { id: "electronics_pcb", label: "IP68 Dual-Band PCB", file: "06_wearable_electronics_module_cutaway.jpg" },
 ];
 
-// Camera viewpoints in normalized Three.js 3D space (vest height scaled to ~1.24 units centered comfortably below toolbar)
+// Camera viewpoints & 3D pin coordinates in normalized Three.js space (~1.24 units vest height)
 const ZONE_FOCUS_MAP = {
   collar_beacon: {
+    pinNum: 1,
+    pinPos: [0.15, 0.43, 0.14],
     shortLabel: "Collar Beacon",
     camPos: [0.48, 0.56, 1.38],
     target: [0.06, 0.34, 0.02],
     telemetry: "406 MHz (5W) + AIS 972 + ChaCha20",
   },
   flare_siren_strobe: {
+    pinNum: 2,
+    pinPos: [0.04, 0.41, 0.18],
     shortLabel: "Flare & Strobe",
     camPos: [-0.36, 0.52, 1.32],
     target: [0.02, 0.32, 0.04],
     telemetry: "Dual White/IR Strobe + 110dB Siren + Mk79",
   },
   chest_ecg: {
+    pinNum: 3,
+    pinPos: [0.0, 0.22, 0.16],
     shortLabel: "Chest ECG",
     camPos: [-0.12, 0.24, 1.42],
     target: [0.0, 0.16, 0.05],
     telemetry: "Dry-Contact Titanium ECG + Sapphire PPG",
   },
+  shell_buoyancy: {
+    pinNum: 4,
+    pinPos: [0.07, 0.03, 0.18],
+    shortLabel: "SOLAS 275N",
+    camPos: [0.42, 0.14, 2.68],
+    target: [0.0, 0.04, 0.0],
+    telemetry: "500D Cordura Cover / 275N TPU Bladder",
+  },
   fo_hydration: {
+    pinNum: 5,
+    pinPos: [-0.17, -0.15, 0.16],
     shortLabel: "FO Hydration",
     camPos: [-1.15, -0.05, 1.05],
     target: [-0.16, -0.14, 0.04],
     telemetry: "2.0L Passive Forward-Osmosis + Silicone Tube",
   },
   thermal_med: {
+    pinNum: 6,
+    pinPos: [0.19, -0.25, 0.16],
     shortLabel: "Thermal Med",
     camPos: [0.52, -0.26, 1.38],
     target: [0.12, -0.26, 0.06],
     telemetry: "Aluminized Aerogel + 18-22°C PCM + neffy",
   },
-  shell_buoyancy: {
-    shortLabel: "SOLAS 275N",
-    camPos: [0.42, 0.14, 2.68],
-    target: [0.0, 0.04, 0.0],
-    telemetry: "500D Cordura Cover / 275N TPU Bladder",
-  },
 };
+
+function buildStudioEnvironmentScene() {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0xdce3ec);
+
+  const addPanel = (color, w, h, pos, lookAt) => {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+    );
+    mesh.position.set(...pos);
+    mesh.lookAt(...lookAt);
+    envScene.add(mesh);
+  };
+
+  addPanel(0xffffff, 9, 9, [0, 5.5, 0], [0, 0, 0]);
+  addPanel(0xfffbeb, 5, 6, [4.8, 2.2, 3.6], [0, 0, 0]);
+  addPanel(0xe0f2fe, 5.5, 6, [-5.0, 1.4, 2.4], [0, 0, 0]);
+  addPanel(0xdbeafe, 6, 3.5, [0, 2.8, -5.2], [0, 0, 0]);
+  addPanel(0xe2e8f0, 10, 10, [0, -4.5, 0], [0, 0, 0]);
+  return envScene;
+}
 
 function createShadowTexture() {
   const size = 256;
@@ -129,13 +165,17 @@ export default function SurvivalVest3D({
   const boxHelperRef = useRef(null);
   const glbCacheRef = useRef(new Map());
   const camTweenRef = useRef(null);
+  const pinRefs = useRef({});
 
-  const [studioMode, setStudioMode] = useState("glb"); // Default V5: "glb" | "photos" | "exploded"
+  const [studioMode, setStudioMode] = useState("glb"); // Default V6: "glb" | "photos" | "exploded"
   const [variantId, setVariantId] = useState("hybrid");
   const [photoAngleIdx, setPhotoAngleIdx] = useState(1);
   const [explodedIdx, setExplodedIdx] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
   const [simInflated, setSimInflated] = useState(false);
+  const [seaState, setSeaState] = useState(false);
+  const [nightOps, setNightOps] = useState(false);
+  const [showPins, setShowPins] = useState(true);
   const [showDims, setShowDims] = useState(false);
   const [zoomHud, setZoomHud] = useState(1.0);
   const [glbLoading, setGlbLoading] = useState(true);
@@ -155,6 +195,21 @@ export default function SurvivalVest3D({
   useEffect(() => {
     simInflatedRef.current = simInflated;
   }, [simInflated]);
+
+  const seaStateRef = useRef(seaState);
+  useEffect(() => {
+    seaStateRef.current = seaState;
+  }, [seaState]);
+
+  const nightOpsRef = useRef(nightOps);
+  useEffect(() => {
+    nightOpsRef.current = nightOps;
+  }, [nightOps]);
+
+  const showPinsRef = useRef(showPins);
+  useEffect(() => {
+    showPinsRef.current = showPins;
+  }, [showPins]);
 
   const modeRef = useRef(mode);
   useEffect(() => {
@@ -190,13 +245,22 @@ export default function SurvivalVest3D({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf4f6f9);
+    const bgDay = new THREE.Color(0xf4f6f9);
+    const bgNight = new THREE.Color(0x09111f);
+    scene.background = bgDay.clone();
     sceneRef.current = scene;
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTex = pmremGenerator.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+    const studioEnvScene = buildStudioEnvironmentScene();
+    const envTex = pmremGenerator.fromScene(studioEnvScene, 0.035).texture;
+    studioEnvScene.traverse((o) => {
+      if (o.isMesh) {
+        o.geometry.dispose();
+        o.material.dispose();
+      }
+    });
     scene.environment = envTex;
-    scene.environmentIntensity = 0.72;
+    scene.environmentIntensity = 0.86;
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.05, 60);
     camera.position.set(0.42, 0.14, 2.68);
@@ -211,14 +275,15 @@ export default function SurvivalVest3D({
     controls.target.set(0, 0.04, 0);
     controlsRef.current = controls;
 
-    // Soft studio lighting + contact shadow floor
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xe2e8f0, 0.95));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    // Photorealistic 3-point studio lighting + night-ops switchable rig
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xdbe4ef, 0.88);
+    scene.add(hemiLight);
+    const keyLight = new THREE.DirectionalLight(0xfffcf5, 1.42);
     keyLight.position.set(2.5, 4.2, 3.8);
     keyLight.castShadow = true;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xeef6ff, 0.85);
+    const rimLight = new THREE.DirectionalLight(0xeef6ff, 0.95);
     rimLight.position.set(-2.8, 2.4, -3.2);
     scene.add(rimLight);
 
@@ -229,6 +294,25 @@ export default function SurvivalVest3D({
     shadowMesh.rotation.x = -Math.PI / 2;
     shadowMesh.position.y = -0.68;
     scene.add(shadowMesh);
+
+    // Real-time 1.2m Sea-State translucent ocean wave plane
+    const seaGeo = new THREE.PlaneGeometry(3.2, 3.2, 24, 24);
+    const seaMat = new THREE.MeshStandardMaterial({
+      color: 0x0284c7,
+      emissive: 0x0369a1,
+      emissiveIntensity: 0.18,
+      roughness: 0.14,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+    });
+    const seaMesh = new THREE.Mesh(seaGeo, seaMat);
+    seaMesh.rotation.x = -Math.PI / 2;
+    seaMesh.position.y = -0.14;
+    seaMesh.visible = false;
+    scene.add(seaMesh);
+    const seaBaseZ = seaGeo.attributes.position.array.slice();
 
     const holder = new THREE.Group();
     scene.add(holder);
@@ -283,6 +367,8 @@ export default function SurvivalVest3D({
 
     let frameId = 0;
     const clock = new THREE.Clock();
+    const tempPinVec = new THREE.Vector3();
+    const holderCenterVec = new THREE.Vector3();
 
     const animate = () => {
       frameId = requestAnimationFrame(animate);
@@ -292,7 +378,7 @@ export default function SurvivalVest3D({
         holder.rotation.y += 0.0075;
       }
 
-      // Live 275N CO2 Inflation Volume Expansion + Saltwater Strobe Simulation
+      // Live 275N CO2 Inflation Volume Expansion + Self-Righting Sea-State Physics
       const targetScaleX = simInflatedRef.current ? 1.07 : 1.0;
       const targetScaleY = simInflatedRef.current ? 1.03 : 1.0;
       const targetScaleZ = simInflatedRef.current ? 1.14 : 1.0;
@@ -300,19 +386,53 @@ export default function SurvivalVest3D({
       holder.scale.y += (targetScaleY - holder.scale.y) * 0.08;
       holder.scale.z += (targetScaleZ - holder.scale.z) * 0.08;
 
+      if (seaStateRef.current) {
+        seaMesh.visible = true;
+        const posAttr = seaGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+          const x = posAttr.getX(i);
+          const y = posAttr.getY(i);
+          const z0 = seaBaseZ[i * 3 + 2];
+          posAttr.setZ(i, z0 + Math.sin(x * 2.6 + t * 2.1) * 0.028 + Math.cos(y * 2.1 + t * 1.6) * 0.022);
+        }
+        posAttr.needsUpdate = true;
+        seaGeo.computeVertexNormals();
+
+        const targetPitch = simInflatedRef.current ? -0.14 : 0.05;
+        holder.rotation.x += (targetPitch + Math.sin(t * 1.5) * 0.035 - holder.rotation.x) * 0.06;
+        holder.rotation.z += (Math.cos(t * 1.2) * 0.045 - holder.rotation.z) * 0.06;
+        holder.position.y += (Math.sin(t * 1.9) * 0.03 - holder.position.y) * 0.08;
+      } else {
+        seaMesh.visible = false;
+        holder.rotation.x += (0 - holder.rotation.x) * 0.1;
+        holder.rotation.z += (0 - holder.rotation.z) * 0.1;
+        holder.position.y += (0 - holder.position.y) * 0.1;
+      }
+
+      // Night Ops vs Daylight Clinical Studio lighting
+      const isNight = nightOpsRef.current;
+      scene.background.lerp(isNight ? bgNight : bgDay, 0.12);
+      scene.environmentIntensity = isNight ? 0.28 : 0.86;
+      hemiLight.intensity = isNight ? 0.25 : 0.88;
+      keyLight.intensity = isNight ? 0.42 : 1.42;
+      rimLight.color.setHex(isNight ? 0x38bdf8 : 0xeef6ff);
+      rimLight.intensity = isNight ? 1.4 : 0.95;
+      shadowMesh.visible = !isNight && !seaStateRef.current;
+
       if (simInflatedRef.current) {
         strobeOrb.visible = true;
-        const isCovert = modeRef.current === "covert";
+        const isCovert = modeRef.current === "covert" || isNight;
         const pulse = isCovert
-          ? 0.6 + 0.6 * Math.max(0, Math.sin(t * 3.2))
+          ? 0.8 + 1.4 * Math.max(0, Math.sin(t * 3.4))
           : Math.sin(t * Math.PI * 2) > 0.72
-          ? 4.0
-          : 0.15;
-        strobeOrbMat.color.setHex(isCovert ? 0xef4444 : 0xffffff);
-        strobeOrbMat.emissive.setHex(isCovert ? 0xef4444 : 0xffffff);
+          ? 4.2
+          : 0.2;
+        const strobeHex = modeRef.current === "covert" ? 0xef4444 : isNight ? 0x38bdf8 : 0xffffff;
+        strobeOrbMat.color.setHex(strobeHex);
+        strobeOrbMat.emissive.setHex(strobeHex);
         strobeOrbMat.emissiveIntensity = pulse;
-        strobeLight.color.setHex(isCovert ? 0xef4444 : 0xffffff);
-        strobeLight.intensity = pulse * 0.65;
+        strobeLight.color.setHex(strobeHex);
+        strobeLight.intensity = pulse * (isNight ? 1.15 : 0.65);
       } else {
         strobeOrb.visible = false;
         strobeLight.intensity = 0;
@@ -329,6 +449,33 @@ export default function SurvivalVest3D({
       controls.update();
       renderer.render(scene, camera);
 
+      // Update live 3D-projected hardware hotspot pins smoothly without React re-renders
+      if (showPinsRef.current) {
+        holder.updateMatrixWorld();
+        holderCenterVec.set(0, 0.04, 0).applyMatrix4(holder.matrixWorld);
+        const centerDist = camera.position.distanceTo(holderCenterVec);
+        const cw = container.clientWidth || 780;
+        const ch = container.clientHeight || 580;
+
+        Object.entries(ZONE_FOCUS_MAP).forEach(([zoneId, cfg]) => {
+          const el = pinRefs.current[zoneId];
+          if (!el || !cfg.pinPos) return;
+          tempPinVec.set(...cfg.pinPos).applyMatrix4(holder.matrixWorld);
+          const pinDist = camera.position.distanceTo(tempPinVec);
+          tempPinVec.project(camera);
+          if (tempPinVec.z > 1) {
+            el.style.opacity = "0";
+            el.style.pointerEvents = "none";
+            return;
+          }
+          const px = (tempPinVec.x * 0.5 + 0.5) * cw;
+          const py = (-tempPinVec.y * 0.5 + 0.5) * ch;
+          el.style.transform = `translate(-50%, -50%) translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+          el.style.opacity = pinDist > centerDist + 0.08 ? "0.35" : "1";
+          el.style.pointerEvents = "auto";
+        });
+      }
+
       const dist = camera.position.distanceTo(controls.target);
       const z = Math.max(0.6, Math.min(3.5, Number((2.68 / Math.max(dist, 0.4)).toFixed(1))));
       setZoomHud((prev) => (prev === z ? prev : z));
@@ -339,6 +486,8 @@ export default function SurvivalVest3D({
       cancelAnimationFrame(frameId);
       window.removeEventListener("resize", handleResize);
       renderer.domElement.removeEventListener("pointerdown", stopTween);
+      seaGeo.dispose();
+      seaMat.dispose();
       controls.dispose();
       pmremGenerator.dispose();
       envTex.dispose();
@@ -384,8 +533,14 @@ export default function SurvivalVest3D({
           }
           if (child.material) {
             child.material.flatShading = false;
+            if (child.material.normalMap && child.material.normalScale) {
+              child.material.normalScale.set(1.18, 1.18);
+            }
+            if (child.material.aoMap) {
+              child.material.aoMapIntensity = 0.85;
+            }
             if (typeof child.material.roughness === "number") {
-              child.material.roughness = Math.max(child.material.roughness, 0.45);
+              child.material.roughness = Math.max(child.material.roughness, 0.34);
             }
             child.material.needsUpdate = true;
           }
@@ -456,6 +611,9 @@ export default function SurvivalVest3D({
   const resetView = () => {
     setAutoRotate(false);
     setSimInflated(false);
+    setSeaState(false);
+    setNightOps(false);
+    setShowPins(true);
     setCustomGlbUrl(null);
     setCustomGlbName("");
     setStudioMode("glb");
@@ -558,11 +716,37 @@ export default function SurvivalVest3D({
           <div className="relative w-full h-[500px] sm:h-[600px] bg-[#f4f6f9] overflow-hidden">
             <div key="webgl-glb-stage" ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
+            {/* Live 3D-Projected Hardware Hotspot Pins */}
+            {showPins &&
+              !glbLoading &&
+              Object.entries(ZONE_FOCUS_MAP).map(([zoneId, cfg]) => {
+                const isSelected = activeSpot?.id === zoneId;
+                return (
+                  <button
+                    key={zoneId}
+                    ref={(el) => {
+                      pinRefs.current[zoneId] = el;
+                    }}
+                    onClick={() => focusOnZone(zoneId)}
+                    title={cfg.shortLabel}
+                    className={`absolute top-0 left-0 z-10 w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center border shadow-md transition-colors ${
+                      isSelected
+                        ? "bg-[#0066CC] border-white text-white ring-2 ring-[#0066CC]/40"
+                        : nightOps
+                        ? "bg-slate-900/90 border-sky-400/70 text-sky-200 hover:bg-[#0066CC] hover:text-white"
+                        : "bg-white/95 border-slate-300 text-[#1D1D1F] hover:bg-[#1D1D1F] hover:text-white"
+                    }`}
+                  >
+                    {cfg.pinNum}
+                  </button>
+                );
+              })}
+
             {glbLoading && (
               <div className="absolute inset-0 flex items-center justify-center bg-[#f4f6f9]/80 backdrop-blur-sm z-10">
                 <div className="flex items-center gap-2.5 rounded-full bg-white px-4 py-2 border border-slate-200 shadow-md text-xs font-medium text-slate-700">
                   <Loader2 className="w-4 h-4 animate-spin text-[#0066CC]" />
-                  Loading 3D PBR Mesh ({activeVariant.label})...
+                  Loading Ultra-HD PBR Mesh ({activeVariant.label})...
                 </div>
               </div>
             )}
@@ -583,22 +767,52 @@ export default function SurvivalVest3D({
             )}
 
             {/* Bottom Controls */}
-            <div className="absolute bottom-3.5 left-3.5 right-3.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <div className="absolute bottom-3.5 left-3.5 right-3.5 z-20 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
               <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={() => setSimInflated((v) => !v)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border shadow-sm transition ${
+                  className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1 border shadow-sm transition ${
                     simInflated
                       ? "bg-orange-600 border-orange-600 text-white"
                       : "bg-white/95 border-slate-200 text-slate-800 hover:border-orange-400"
                   }`}
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  {simInflated ? "CO2 Inflated (275N + Strobe)" : "Simulate CO2 + Strobe"}
+                  {simInflated ? "275N CO2 Active" : "CO2 + Strobe"}
+                </button>
+                <button
+                  onClick={() => setSeaState((v) => !v)}
+                  className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1 border shadow-sm transition ${
+                    seaState
+                      ? "bg-sky-600 border-sky-600 text-white"
+                      : "bg-white/95 border-slate-200 text-slate-700 hover:border-sky-400"
+                  }`}
+                >
+                  <Waves className="w-3.5 h-3.5" /> Sea-State 1.2m
+                </button>
+                <button
+                  onClick={() => setNightOps((v) => !v)}
+                  className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1 border shadow-sm transition ${
+                    nightOps
+                      ? "bg-slate-900 border-sky-400 text-sky-300"
+                      : "bg-white/95 border-slate-200 text-slate-700 hover:bg-white"
+                  }`}
+                >
+                  <Moon className="w-3.5 h-3.5" /> Night Ops
+                </button>
+                <button
+                  onClick={() => setShowPins((v) => !v)}
+                  className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1 border shadow-sm transition ${
+                    showPins
+                      ? "bg-[#1D1D1F] border-[#1D1D1F] text-white"
+                      : "bg-white/95 border-slate-200 text-slate-700 hover:bg-white"
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5" /> 3D Pins
                 </button>
                 <button
                   onClick={() => setShowDims((v) => !v)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border shadow-sm transition ${
+                  className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1 border shadow-sm transition ${
                     showDims
                       ? "bg-[#0066CC] border-[#0066CC] text-white"
                       : "bg-white/95 border-slate-200 text-slate-700 hover:bg-white"
@@ -608,7 +822,7 @@ export default function SurvivalVest3D({
                 </button>
               </div>
 
-              <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-white/95 backdrop-blur px-3 py-1 border border-slate-200/90 shadow-sm text-xs">
+              <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-white/95 backdrop-blur px-2.5 py-1 border border-slate-200/90 shadow-sm text-xs">
                 <button
                   onClick={() => setAutoRotate((v) => !v)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 transition ${
@@ -766,9 +980,9 @@ export default function SurvivalVest3D({
         </div>
 
         <div className="mt-5 pt-3 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
-          <span>Full 360° Hunyuan3D-2.1 PBR .GLB</span>
+          <span>Ultra-HD Hunyuan3D-2.1 • 95k Tris + Normal/AO</span>
           <span className="flex items-center gap-1 text-[#0066CC] font-medium">
-            <Maximize2 className="w-3.5 h-3.5" /> Studio V5.0
+            <Maximize2 className="w-3.5 h-3.5" /> Studio V6.0
           </span>
         </div>
       </div>
