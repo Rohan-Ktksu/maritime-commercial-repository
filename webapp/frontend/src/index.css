@@ -12,3 +12,12 @@ pre,
 .font-mono {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+
+/* Smooth ambient daylight/nighttime studio backgrounds */
+.studio-bg-day {
+  background: radial-gradient(ellipse 85% 75% at 68% 42%, #ffffff 0%, #f4f6fa 48%, #e8edf5 100%);
+}
+
+.studio-bg-night {
+  background: radial-gradient(ellipse 85% 75% at 68% 42%, #111f38 0%, #080f1d 52%, #04070e 100%);
+}
