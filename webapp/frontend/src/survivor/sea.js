@@ -82,17 +82,17 @@ export async function ocean(scene,renderer,contacts) {
     stripe.position.y=.025;buoy.add(stripe);scene.add(buoy);
     return buoy;
   });
-  return (time,key,blend,distance,spacing,speed,dt,bend)=>{
+  return (time,key,blend,distance,spacing,speed,dt,bend,drive)=>{
     const nearest=Math.round(distance/spacing);
     floats.forEach((buoy,i)=>{
-      buoy.visible=key==="swim";
+      buoy.visible=true;
       const z=(nearest+i-1)*spacing;
       buoy.position.set(-1.45,.006+.024*Math.sin(-3.3*z+time*1.6),z);
     });
-    water.material.uniforms.swimWake.value=T.MathUtils.lerp(water.material.uniforms.swimWake.value,key==="swim"?speed:0,blend);
+    water.material.uniforms.swimWake.value=T.MathUtils.lerp(water.material.uniforms.swimWake.value,speed,blend);
     sky.position.z=distance;water.position.z=distance;water.material.uniforms.swimmerDistance.value=distance;
     water.material.uniforms.time.value=time;
-    water.position.y=T.MathUtils.lerp(water.position.y,key==="swim"?swimLevel:key==="flotation"?-.045:-.19,blend);
-    moveStrokeWater(key,time,dt,distance,bend);
+    water.position.y=swimLevel;
+    moveStrokeWater(drive>.48?"swim":key==="swim"?"flotation":key,time,dt,distance,bend);
   };
 }

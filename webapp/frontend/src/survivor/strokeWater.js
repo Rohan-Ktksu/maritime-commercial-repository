@@ -63,10 +63,6 @@ export async function addStrokeWater(scene,water,contacts) {
     }
   }
   return (key,time,dt,distance,bend)=>{
-    if(key!=="swim"){
-      if(active){for(const e of impulses)e.w=0;for(const d of drops)d.at=-10;}
-      spray.count=0;active=false;return;
-    }
     for(let i=0;i<contacts.length;i++){
       contacts[i].getWorldPosition(here);
       if(active && dt>0){
@@ -76,7 +72,11 @@ export async function addStrokeWater(scene,water,contacts) {
         const foot=i>=2;
         const pressure=foot?Math.max(0,(prevBend-bend)/dt)*.67+Math.max(0,down)*.66:backward;
         const gap=here.y-surface;
-        if(pressure>(foot?.24:.27) && gap<(foot?.14:.065) && gap>-.22 && time-lastEmission[i]>(foot?.12:.105)){
+        if(key!=="swim" && !foot && Math.abs(gap)<.037 && time-lastEmission[i]>.27){
+          const sweep=Math.abs(here.x-previous[i].x)/dt;
+          if(sweep>.025){emit(i,time,surface,Math.min(.26,.08+.95*sweep));lastEmission[i]=time;}
+        }
+        if(key==="swim" && pressure>(foot?.24:.27) && gap<(foot?.14:.065) && gap>-.22 && time-lastEmission[i]>(foot?.12:.105)){
           const immersion=1-T.MathUtils.smoothstep(Math.abs(gap),.07,.24);
           emit(i,time,surface,T.MathUtils.clamp(pressure*(foot?1.24:1.35)*immersion,.18,1.15));
           lastEmission[i]=time;

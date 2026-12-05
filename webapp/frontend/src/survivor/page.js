@@ -4,10 +4,11 @@ const poster=document.querySelector("#scene-poster"), canvas=document.querySelec
 const previous=document.querySelector("#previous"), next=document.querySelector("#next"), play=document.querySelector("#play");
 const status=document.querySelector("#scene-status"), media=matchMedia("(prefers-reduced-motion: reduce)");
 let active=-1, player, paused=media.matches, visible=false, loading=false, failed=false;
+const studyFilm=document.getElementById("study-film-dialog");
 const point=document.getElementById("feature-point");
 const featureLabels={
   flotation:["Raised collar","Head resting in collar"],
-  beacon:["Shoulder locator","Glove at locator"],
+  beacon:["Shoulder locator","Beacon tab lifted"],
   signal:["Signal lens","Light on"],
   sensing:["Liner beneath shell","Palm over liner"],
   hydration:["Drinking tube","Mouthpiece at lips"],
@@ -18,14 +19,14 @@ function markFeature(key,x,y,reach) {
   const label=featureLabels[key][Number(reach>.92)];
   if(point.textContent!==label)point.textContent=label;
   point.hidden=x<.025 || x>.975 || y<.04 || y>.96;
-  point.classList.toggle("align-left",x>.5);
+  point.classList.toggle("align-left",key==="hydration" || x>.5);
   point.style.left=(100*x)+"%";point.style.top=(100*y)+"%";
 }
 function refreshPlayback() {
   play.disabled=!player || failed;
   play.textContent=paused?"Play motion":"Pause motion";
   play.setAttribute("aria-pressed",String(paused));
-  if(player && !failed) {status.textContent=paused?"Motion paused":"Live 3D";player.setPlayback(visible && !document.hidden,!paused);}
+  if(player && !failed) {status.textContent=paused?"Motion paused":"Live 3D";player.setPlayback(visible && !document.hidden && !studyFilm.open,!paused);}
 }
 function chapter(index) {
   if(index===active)return;
@@ -36,7 +37,7 @@ function chapter(index) {
   document.querySelector("#scene-counter").textContent=String(index+1).padStart(2,"0")+" / 07";
   poster.src="/survivor/"+article.id+".jpg";poster.alt=name+" — survivor demonstration";
   canvas.setAttribute("aria-label",name+" — survivor demonstration");
-  player?.setChapter(article.id,paused || media.matches);
+  player?.setChapter(article.id,paused);
 }
 function readScroll() {
   const narrow=matchMedia("(max-width:760px)").matches;
@@ -97,3 +98,12 @@ filmButton.addEventListener("click",()=>{filmPaused=!filmPaused;syncFilm();});
 media.addEventListener("change",()=>{filmPaused=media.matches;syncFilm();});
 document.addEventListener("visibilitychange",syncFilm);
 new IntersectionObserver(([entry])=>{filmVisible=entry.isIntersecting;syncFilm();}).observe(film);
+
+const fullSequence=studyFilm.querySelector("video");
+document.getElementById("watch-study").onclick=()=>{
+  studyFilm.showModal();
+  refreshPlayback();
+  if(!fullSequence.hasAttribute("src"))fullSequence.src="/survivor/afloat-study.mp4";
+  fullSequence.play().catch(()=>{}); // Native controls also allow manual playback.
+};
+studyFilm.addEventListener("close",()=>{fullSequence.pause();refreshPlayback();});
