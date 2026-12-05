@@ -17,8 +17,8 @@ export async function createScene(canvas) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:"low-power"});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.55));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.025,90);
-  const moveSea=ocean(scene,renderer);
   const wearer=await createWearer();scene.add(wearer.root);
+  const moveSea=await ocean(scene,renderer,wearer.contacts);
   const aim=new T.Vector3(),goal=new T.Vector3(),look=new T.Vector3();
   const rig=new T.Vector3(), aimVelocity=new T.Vector3(), rigVelocity=new T.Vector3();
   const stroke=new Float32Array(7);
@@ -66,7 +66,7 @@ export async function createScene(canvas) {
     camera.position.copy(rig);camera.position.z+=distance;
     camera.lookAt(aim.x,aim.y,aim.z+distance);
     const blend=snap?1:1-Math.exp(-dt*5);
-    wearer.pose(key,time,dt,snap,stroke);moveSea(time,key,blend,distance,strokeDistance*3,stroke[6]);renderer.render(scene,camera);
+    wearer.pose(key,time,dt,snap,stroke);moveSea(time,key,blend,distance,strokeDistance*3,stroke[6],dt,stroke[5]);renderer.render(scene,camera);
     snap=false;
     if(playing)queue();
   }

@@ -22,7 +22,7 @@ function along(link,from,to,length) {
   link.position.copy(from);link.quaternion.setFromUnitVectors(up,axis.clone().normalize());
   link.scale.y=axis.length()/length;
 }
-function buildArm(group,side) {
+function buildArm(group,side,contacts) {
   const upperLength=.295, lowerLength=.26;
   const upper=limb(group,neoprene,[[0,.043],[.08,.070],[.28,.073],[.65,.058],[.9,.05],[1,.045]],upperLength,.91);
   const lower=limb(group,neoprene,[[0,.046],[.15,.053],[.38,.054],[.75,.039],[.96,.032],[1,.032]],lowerLength,.91);
@@ -30,7 +30,7 @@ function buildArm(group,side) {
   const cuff=oval(lower,seals,[0,lowerLength*.94,0],[.036,.023,.033]);
   cuff.rotation.z=.035;
   const palm=new T.Group();group.add(palm);
-  oval(palm,seals,[0,.030,0],[.039,.055,.018]);
+  contacts.push(oval(palm,seals,[0,.030,0],[.039,.055,.018]));
   for(let i=0;i<4;i++){
     const finger=oval(palm,seals,[(i-1.5)*.016,.086-Math.abs(i-1)*.007,.005],[.009,.036-Math.abs(i-1)*.003,.009]);
     finger.rotation.z=(1.5-i)*.055;
@@ -38,7 +38,7 @@ function buildArm(group,side) {
   const thumb=oval(palm,seals,[-side*.04,.042,.007],[.012,.035,.011]);thumb.rotation.z=side*.55;
   const shoulder=v(side*.207,.167,0);
   oval(group,neoprene,shoulder.toArray(),[.084,.082,.079]);
-  return hand=>{
+  return (hand,paddle)=>{
     const axis=hand.clone().sub(shoulder);
     const distance=T.MathUtils.clamp(axis.length(),.085,upperLength+lowerLength-.002);
     axis.normalize();
@@ -47,16 +47,16 @@ function buildArm(group,side) {
     const a=(upperLength**2-lowerLength**2+distance**2)/(2*distance);
     const joint=shoulder.clone().addScaledVector(axis,a).addScaledVector(bend,Math.sqrt(Math.max(0,upperLength**2-a*a)));
     along(upper,shoulder,joint,upperLength);along(lower,joint,wrist,lowerLength);
-    elbow.position.copy(joint);palm.position.copy(wrist);palm.quaternion.copy(lower.quaternion);
+    elbow.position.copy(joint);palm.position.copy(wrist);palm.quaternion.copy(paddle??lower.quaternion);
   };
 }
-function buildLeg(group,side) {
+function buildLeg(group,side,contacts) {
   const leg=new T.Group();leg.position.set(side*.105,-.29,0);group.add(leg);
   oval(leg,neoprene,[0,-.17,-.008],[.095,.235,.102]);
   const knee=new T.Group();knee.position.y=-.34;leg.add(knee);
   oval(knee,fabric,[0,-.02,.05],[.070,.091,.055]);
   oval(knee,neoprene,[0,-.175,-.015],[.067,.20,.073]);
-  oval(knee,seals,[0,-.36,.05],[.064,.065,.139]);
+  contacts.push(oval(knee,seals,[0,-.36,.05],[.064,.065,.139]));
   return (bend,swimming)=>{
     leg.rotation.x=-.18+swimming*(.23-.30*bend);
     leg.rotation.z=side*swimming*(.045+.38*bend);
@@ -103,7 +103,10 @@ export async function createWearer() {
        if(hoodPoint.y < -1.16 || (hoodPoint.z > .60 && edge < 1.)) discard;`);
   };
   const hood=new T.Mesh(geom,hoodMaterial);hood.position.copy(face.position);hood.scale.copy(face.scale);head.add(hood);
-  const arms=[buildArm(torso,-1),buildArm(torso,1)], legs=[buildLeg(torso,-1),buildLeg(torso,1)];
+  const contacts=[];
+  const arms=[buildArm(torso,-1,contacts),buildArm(torso,1,contacts)];
+  const legs=[buildLeg(torso,-1,contacts),buildLeg(torso,1,contacts)];
+  const paddle=new T.Quaternion(), bladeAngle=new T.Euler();
   const glint=oval(torso,new T.MeshBasicMaterial({color:0xffedbb}),[.108,.242,.115],[.012,.008,.005]);
   const pouch=oval(torso,mat(0xb5b49a),[.165,-.15,.255],[.027,.046,.015]);
   const tube=new T.Mesh(new T.TubeGeometry(new T.LineCurve3(v(0,0,0),v(0,1,0)),1,.004,8,false),seals);torso.add(tube);
@@ -138,7 +141,13 @@ export async function createWearer() {
         if(key==="hydration" && side===-1)target.set(-.095+.057*reach,.04+.245*reach,.239-.088*reach);
         if(key==="supplies" && side===1)target.set(.165,-.127+.104*reach,.270);
       }
-      hands[i].lerp(target,blend);arms[i](hands[i]);legs[i](stroke[5],swim?1:0);
+      if(swim){
+        // Present the palm to the backward sweep, then turn it flat during recovery.
+        const catchWeight=T.MathUtils.smoothstep(stroke[0],.12,.36);
+        bladeAngle.set(Math.PI*.5+1.10*catchWeight,side*.25*catchWeight,0,"YXZ");
+        paddle.setFromEuler(bladeAngle).premultiply(inverseTorso);
+      }
+      hands[i].lerp(target,blend);arms[i](hands[i],swim?paddle:null);legs[i](stroke[5],swim?1:0);
     }
     pouch.visible=key==="supplies";pouch.position.y=-.115+.105*reach;
     glint.visible=key==="signal" && reach>.68;
@@ -147,5 +156,5 @@ export async function createWearer() {
     along(tube,tubeStart,activeHand,1);tube.visible=key==="hydration";mouthpiece.position.copy(activeHand);mouthpiece.visible=tube.visible;
     lastKey=key;
   }
-  return {root,pose};
+  return {root,pose,contacts};
 }

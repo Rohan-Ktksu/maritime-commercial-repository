@@ -1,4 +1,5 @@
 import * as T from "three";
+import { addStrokeWater } from "./strokeWater.js";
 import { Water } from "three/addons/objects/Water.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
@@ -14,7 +15,7 @@ function rippleMap() {
   const texture=new T.DataTexture(data,size,size);texture.wrapS=texture.wrapT=T.RepeatWrapping;
   texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipmapLinearFilter;texture.generateMipmaps=true;texture.needsUpdate=true;return texture;
 }
-export function ocean(scene,renderer) {
+export async function ocean(scene,renderer,contacts) {
   scene.fog=new T.FogExp2(0xbccace,.056);
   scene.background=new T.Color(0xb6c8cc);
   const room=new RoomEnvironment(),pmrem=new T.PMREMGenerator(renderer);
@@ -53,7 +54,8 @@ export function ocean(scene,renderer) {
     float arms=exp(-line*line/(.0025+.004*aft))*exp(-1.20*aft)*smoothstep(0.,.20,aft);
     float crest=.5+.5*cos(18.*aft-6.*time+noise.x*9.);
     float broken=smoothstep(.25,.78,crest+.30*noise.z);
-    float foam=swimWake*arms*(.18+.40*broken);    float fresnel=.09+.57*pow(1.-theta,3.);
+    float foam=swimWake*arms*(.12+.22*broken);
+    float fresnel=.09+.57*pow(1.-theta,3.);
     vec3 body=vec3(.012,.064,.072)+waterColor*(.28+.72*max(0.,dot(surfaceNormal,sunDirection)));
     vec3 deep=mix(body,reflectionSample,fresnel)+specularLight*.20;
     vec3 outgoingLight=mix(deep,vec3(.61,.72,.70),clamp(foam,0.,.40));`);
@@ -61,6 +63,7 @@ export function ocean(scene,renderer) {
   water.material.uniforms.swimWake={value:0};
   water.material.fragmentShader="uniform float swimWake; uniform float swimmerDistance;\n"+water.material.fragmentShader;
   scene.add(water);
+  const moveStrokeWater=await addStrokeWater(scene,water,contacts);
   // Mooring floats stay fixed along the course so forward travel remains visible in a tracking shot.
   const buoyGeometry=new T.SphereGeometry(.12,20,16);
   const floatMaterial=new T.MeshStandardMaterial({color:0xbc562b,roughness:.68});
@@ -73,7 +76,7 @@ export function ocean(scene,renderer) {
     stripe.position.y=.025;buoy.add(stripe);scene.add(buoy);
     return buoy;
   });
-  return (time,key,blend,distance,spacing,speed)=>{
+  return (time,key,blend,distance,spacing,speed,dt,bend)=>{
     const nearest=Math.round(distance/spacing);
     floats.forEach((buoy,i)=>{
       buoy.visible=key==="swim";
@@ -84,5 +87,6 @@ export function ocean(scene,renderer) {
     sky.position.z=distance;water.position.z=distance;water.material.uniforms.swimmerDistance.value=distance;
     water.material.uniforms.time.value=time;
     water.position.y=T.MathUtils.lerp(water.position.y,key==="swim"?-.020:key==="flotation"?-.045:-.19,blend);
+    moveStrokeWater(key,time,dt,distance,bend);
   };
 }
