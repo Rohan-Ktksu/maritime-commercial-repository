@@ -47,17 +47,40 @@ export function ocean(scene,renderer) {
     mirrorCoord=modelMatrix*vec4(swell,1.0);`).replace("modelViewMatrix * vec4( position, 1.0 )","modelViewMatrix * vec4( swell, 1.0 )");
   water.material.fragmentShader=water.material.fragmentShader.replace("vec3 outgoingLight = albedo;",`
     vec2 p=worldPosition.xz-vec2(0.,swimmerDistance);
-    float trail=exp(-13.*pow(abs(p.x)-.26,2.))*exp(-2.8*abs(p.y+.18));
-    float broken=smoothstep(.16,.42,abs(noise.x+noise.z));
-    float foam=trail*broken*(.23+.13*sin(p.y*18.-time*3.));
-    float fresnel=.09+.57*pow(1.-theta,3.);
+    float aft=max(0.,.36-p.y);
+    float spread=.20+.19*aft;
+    float line=abs(abs(p.x)-spread);
+    float arms=exp(-line*line/(.0025+.004*aft))*exp(-1.20*aft)*smoothstep(0.,.20,aft);
+    float crest=.5+.5*cos(18.*aft-6.*time+noise.x*9.);
+    float broken=smoothstep(.25,.78,crest+.30*noise.z);
+    float foam=swimWake*arms*(.18+.40*broken);    float fresnel=.09+.57*pow(1.-theta,3.);
     vec3 body=vec3(.012,.064,.072)+waterColor*(.28+.72*max(0.,dot(surfaceNormal,sunDirection)));
     vec3 deep=mix(body,reflectionSample,fresnel)+specularLight*.20;
     vec3 outgoingLight=mix(deep,vec3(.61,.72,.70),clamp(foam,0.,.40));`);
   water.material.uniforms.swimmerDistance={value:0};
-  water.material.fragmentShader="uniform float swimmerDistance;\n"+water.material.fragmentShader;
+  water.material.uniforms.swimWake={value:0};
+  water.material.fragmentShader="uniform float swimWake; uniform float swimmerDistance;\n"+water.material.fragmentShader;
   scene.add(water);
-  return (time,key,blend,distance)=>{
+  // Mooring floats stay fixed along the course so forward travel remains visible in a tracking shot.
+  const buoyGeometry=new T.SphereGeometry(.12,20,16);
+  const floatMaterial=new T.MeshStandardMaterial({color:0xbc562b,roughness:.68});
+  const stripeMaterial=new T.MeshStandardMaterial({color:0xefead3,roughness:.76});
+  const stripeGeometry=new T.CylinderGeometry(.112,.119,.032,24);
+  const floats=Array.from({length:3},()=>{
+    const buoy=new T.Mesh(buoyGeometry,floatMaterial);
+    buoy.scale.y=1.28;
+    const stripe=new T.Mesh(stripeGeometry,stripeMaterial);
+    stripe.position.y=.025;buoy.add(stripe);scene.add(buoy);
+    return buoy;
+  });
+  return (time,key,blend,distance,spacing,speed)=>{
+    const nearest=Math.round(distance/spacing);
+    floats.forEach((buoy,i)=>{
+      buoy.visible=key==="swim";
+      const z=(nearest+i-1)*spacing;
+      buoy.position.set(-1.45,.006+.024*Math.sin(-3.3*z+time*1.6),z);
+    });
+    water.material.uniforms.swimWake.value=T.MathUtils.lerp(water.material.uniforms.swimWake.value,key==="swim"?speed:0,blend);
     sky.position.z=distance;water.position.z=distance;water.material.uniforms.swimmerDistance.value=distance;
     water.material.uniforms.time.value=time;
     water.position.y=T.MathUtils.lerp(water.position.y,key==="swim"?-.020:key==="flotation"?-.045:-.19,blend);

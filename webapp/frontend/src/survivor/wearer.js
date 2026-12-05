@@ -58,9 +58,9 @@ function buildLeg(group,side) {
   oval(knee,neoprene,[0,-.175,-.015],[.067,.20,.073]);
   oval(knee,seals,[0,-.36,.05],[.064,.065,.139]);
   return (bend,swimming)=>{
-    leg.rotation.x=-.18+swimming*(.15+.32*bend);
-    leg.rotation.z=side*swimming*(.055+.24*bend);
-    knee.rotation.x=-.18-swimming*bend;
+    leg.rotation.x=-.18+swimming*(.23-.30*bend);
+    leg.rotation.z=side*swimming*(.045+.38*bend);
+    knee.rotation.x=-.18+swimming*(.18+1.18*bend);
   };
 }
 function crop(source,test) {
@@ -110,6 +110,8 @@ export async function createWearer() {
   const mouthpiece=oval(torso,seals,[0,0,0],[.009,.014,.009]);
   const tubeStart=v(-.102,-.036,.206);
   const activeHand=v(0,0,0);
+  const inverseTorso=new T.Quaternion();
+  const neutralPitch=1.32;
   let lastKey=null;
   const hands=[v(-.27,0,.28),v(.27,0,.28)];
   function pose(key,time,delta,snap,stroke) {
@@ -117,11 +119,16 @@ export async function createWearer() {
     const blend=snap || lastKey===null?1:1-Math.exp(-delta*6);
     torso.rotation.x=T.MathUtils.lerp(torso.rotation.x,swim?stroke[3]:key==="flotation"?-.22:.01,blend);
     root.position.y=T.MathUtils.lerp(root.position.y,(swim?stroke[4]:key==="flotation"?-.005:.155)+drift*(swim?.003:.009),blend);
-    root.rotation.z=drift*(swim?.037:.012);
-    head.rotation.x=-torso.rotation.x*.86-.055;head.rotation.y=(swim?.038:.065)*Math.sin(time*.84);
+    root.rotation.z=drift*(swim?.014:.012);
+    inverseTorso.copy(torso.quaternion).invert();
+    // The vest stays strapped at the chest. Flotation lets its collar lag the pitch of the shoulders slightly.
+    const load=swim?neutralPitch-stroke[3]:0;
+    vest.scene.rotation.x=T.MathUtils.lerp(vest.scene.rotation.x,-load*.30,blend);
+    vest.scene.position.z=T.MathUtils.lerp(vest.scene.position.z,.063+load*.038,blend);
+    head.rotation.x=-torso.rotation.x*(swim?.69:.86)-.055;head.rotation.y=(swim?.038:.065)*Math.sin(time*.84);
     const reach=.5-.5*Math.cos(time*2.30);
     for(const [i,side] of [-1,1].entries()){
-      const target=swim?v(side*stroke[0],stroke[1],stroke[2]):
+      const target=swim?v(side*stroke[0],stroke[1],stroke[2]).applyQuaternion(inverseTorso):
         v(side*(.275+.024*drift),-.22,.13);
       if(!swim){
         if(key==="flotation")target.set(side*.114,.16+.016*reach,.226);

@@ -1,6 +1,6 @@
 import * as T from "three";
 import {createWearer} from "./wearer.js";
-import {sampleStroke,strokePeriod} from "./stroke.js";
+import {sampleStroke,strokePeriod,strokeDistance} from "./stroke.js";
 import {ocean} from "./sea.js";
 
 // Camera positions and sight lines are in garment coordinates, in metres.
@@ -49,11 +49,13 @@ export async function createScene(canvas) {
     wearer.root.position.z=distance;
     goal.fromArray(shots[key][0]);look.fromArray(shots[key][1]);
     if(key==="swim"){
-      // Three strokes per shot. Establish the swimmer, approach the collar, then open out on the glide.
-      const approach=.5-.5*Math.cos(2*Math.PI*time/(3*strokePeriod));
-      const yaw=.78-.47*approach, range=2.10-.53*approach;
-      look.set(.035*approach,.14+.063*approach,.11);
-      goal.set(look.x+range*Math.sin(yaw),.39+.075*approach,look.z+range*Math.cos(yaw));
+      // Look across the swimmer's path to read the hips, shoulders and the water passing under the vest.
+      const phase=2*Math.PI*time/(3*strokePeriod);
+      const approach=.5-.5*Math.cos(phase);
+      const yaw=1.63-.46*approach, range=2.36-.42*approach;
+      const pass=.34*Math.sin(phase);
+      look.set(0,.065+.038*approach,-.055+pass);
+      goal.set(range*Math.sin(yaw),.84+.13*approach,look.z+range*Math.cos(yaw));
     }
     if(camera.aspect<1.25)goal.sub(look).multiplyScalar(1.16).add(look);
     if(snap){
@@ -64,7 +66,7 @@ export async function createScene(canvas) {
     camera.position.copy(rig);camera.position.z+=distance;
     camera.lookAt(aim.x,aim.y,aim.z+distance);
     const blend=snap?1:1-Math.exp(-dt*5);
-    wearer.pose(key,time,dt,snap,stroke);moveSea(time,key,blend,distance);renderer.render(scene,camera);
+    wearer.pose(key,time,dt,snap,stroke);moveSea(time,key,blend,distance,strokeDistance*3,stroke[6]);renderer.render(scene,camera);
     snap=false;
     if(playing)queue();
   }
