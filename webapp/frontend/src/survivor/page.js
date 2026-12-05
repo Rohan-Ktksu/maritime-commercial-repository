@@ -19,7 +19,9 @@ function markFeature(key,x,y,reach) {
   const label=featureLabels[key][Number(reach>.92)];
   if(point.textContent!==label)point.textContent=label;
   point.hidden=x<.025 || x>.975 || y<.04 || y>.96;
-  point.classList.toggle("align-left",key==="hydration" || x>.5);
+  const width=viewport.clientWidth, labelRoom=point.offsetWidth+30;
+  const leftFits=x*width>=labelRoom,rightFits=(1-x)*width>=labelRoom;
+  point.classList.toggle("align-left",leftFits && (key==="hydration" || x>.5 || !rightFits));
   point.style.left=(100*x)+"%";point.style.top=(100*y)+"%";
 }
 function refreshPlayback() {

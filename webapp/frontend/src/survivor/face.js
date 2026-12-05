@@ -14,7 +14,7 @@ export function fitGaze(skin) {
         vec2 p=facePoint.xy-vec2(side<0.?-.76:.55,1.65);
         float u=p.x/.278;
         float arch=max(0.,1.-u*u);
-        float seam=-.019+side*.018*u;
+        float seam=-.019+side*.018*u-.45*down;
         float lo=seam-.028*arch*opening;
         float hi=seam+.108*arch*opening;
         float aa=max(fwidth(p.y),.003);
@@ -32,11 +32,13 @@ export function fitGaze(skin) {
       }
     `);
   };
-  return (time,lookSide,attention)=>{
+  return (time,direction,attention)=>{
     const beat=time%4.7;
     opening.value=1-Math.exp(-((beat-.30)**2)/.0038);
-    gaze.value=.007*Math.sin(time*.63)+.049*lookSide*attention;
-    down.value=.033*attention;
+    const forward=Math.max(.036,direction.z);
+    const yaw=Math.atan2(direction.x,forward), pitch=Math.atan2(-direction.y,Math.hypot(direction.x,forward));
+    gaze.value=.005*Math.sin(time*.63)+.142*T.MathUtils.clamp(yaw,-.85,.85)*attention;
+    down.value=.11*T.MathUtils.clamp(pitch,-.50,.85)*attention;
   };
 }
 
