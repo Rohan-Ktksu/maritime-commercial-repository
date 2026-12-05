@@ -4,6 +4,23 @@ const poster=document.querySelector("#scene-poster"), canvas=document.querySelec
 const previous=document.querySelector("#previous"), next=document.querySelector("#next"), play=document.querySelector("#play");
 const status=document.querySelector("#scene-status"), media=matchMedia("(prefers-reduced-motion: reduce)");
 let active=-1, player, paused=media.matches, visible=false, loading=false, failed=false;
+const point=document.getElementById("feature-point");
+const featureLabels={
+  flotation:["Raised collar","Head resting in collar"],
+  beacon:["Shoulder locator","Glove at locator"],
+  signal:["Signal lens","Light on"],
+  sensing:["Liner beneath shell","Palm over liner"],
+  hydration:["Drinking tube","Mouthpiece at lips"],
+  supplies:["Supply pocket","Pack lifted"],
+};
+function markFeature(key,x,y,reach) {
+  if(articles[active]?.id!==key || failed)return;
+  const label=featureLabels[key][Number(reach>.92)];
+  if(point.textContent!==label)point.textContent=label;
+  point.hidden=x<.025 || x>.975 || y<.04 || y>.96;
+  point.classList.toggle("align-left",x>.5);
+  point.style.left=(100*x)+"%";point.style.top=(100*y)+"%";
+}
 function refreshPlayback() {
   play.disabled=!player || failed;
   play.textContent=paused?"Play motion":"Pause motion";
@@ -12,7 +29,7 @@ function refreshPlayback() {
 }
 function chapter(index) {
   if(index===active)return;
-  active=index;
+  active=index;point.hidden=true;
   const article=articles[index],name=article.querySelector("h2").textContent;
   previous.disabled=index===0;next.disabled=index===articles.length-1;
   document.querySelector("#scene-title").textContent=name;
@@ -41,7 +58,7 @@ play.onclick=()=>{paused=!paused;refreshPlayback();};
 media.addEventListener("change",()=>{paused=media.matches;refreshPlayback();});
 document.addEventListener("visibilitychange",refreshPlayback);
 function fallback(){
-  failed=true;canvas.hidden=true;poster.hidden=false;play.disabled=true;
+  failed=true;point.hidden=true;canvas.hidden=true;poster.hidden=false;play.disabled=true;
   status.textContent="Still view";player?.setPlayback(false,false);
 }
 async function prepare() {
@@ -49,8 +66,8 @@ async function prepare() {
   loading=true;
   try {
     const {createScene}=await import("./scene.js");
-    player=await createScene(canvas);
-    player.setChapter(articles[active].id,true);
+    player=await createScene(canvas,markFeature);
+    player.setChapter(articles[active].id,paused);
     player.setPlayback(true,false);
     canvas.hidden=false;poster.hidden=true;
     refreshPlayback();

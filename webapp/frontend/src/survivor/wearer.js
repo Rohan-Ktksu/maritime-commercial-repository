@@ -1,3 +1,4 @@
+import {swell,swimLevel} from "./stroke.js";
 import * as T from "three";
 import { hybridVestUrl } from "../field/vestAsset.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -31,14 +32,22 @@ function buildArm(group,side,contacts) {
   cuff.rotation.z=.035;
   const palm=new T.Group();group.add(palm);
   contacts.push(oval(palm,seals,[0,.030,0],[.039,.055,.018]));
+  const fingers=[];
   for(let i=0;i<4;i++){
     const finger=oval(palm,seals,[(i-1.5)*.016,.086-Math.abs(i-1)*.007,.005],[.009,.036-Math.abs(i-1)*.003,.009]);
+    fingers.push(finger);
     finger.rotation.z=(1.5-i)*.055;
   }
   const thumb=oval(palm,seals,[-side*.04,.042,.007],[.012,.035,.011]);thumb.rotation.z=side*.55;
   const shoulder=v(side*.207,.167,0);
   oval(group,neoprene,shoulder.toArray(),[.084,.082,.079]);
-  return (hand,paddle)=>{
+  return (hand,paddle,grip)=>{
+    for(let i=0;i<fingers.length;i++){
+      const curl=grip*(i===0?.48:1);
+      fingers[i].rotation.x=-.96*curl;
+      fingers[i].position.y=.086-Math.abs(i-1)*.007-.017*curl;
+      fingers[i].position.z=.005-.015*curl;
+    }
     const axis=hand.clone().sub(shoulder);
     const distance=T.MathUtils.clamp(axis.length(),.085,upperLength+lowerLength-.002);
     axis.normalize();
@@ -57,10 +66,25 @@ function buildLeg(group,side,contacts) {
   oval(knee,fabric,[0,-.02,.05],[.070,.091,.055]);
   oval(knee,neoprene,[0,-.175,-.015],[.067,.20,.073]);
   contacts.push(oval(knee,seals,[0,-.36,.05],[.064,.065,.139]));
-  return (bend,swimming)=>{
+  const heel=new T.Object3D();
+  heel.position.set(0,-.36,-.055);knee.add(heel);
+  heel.name=side<0?"leftHeel":"rightHeel";
+  const point=v(),hinge=v(),vertical=v(),orientation=new T.Quaternion();
+  return (bend,swimming,time)=>{
     leg.rotation.x=-.18+swimming*(.23-.30*bend);
     leg.rotation.z=side*swimming*(.045+.38*bend);
-    knee.rotation.x=-.18+swimming*(.18+1.18*bend);
+    knee.rotation.x=-.18;
+    if(!swimming)return;
+    knee.getWorldPosition(hinge);
+    vertical.copy(up).applyQuaternion(leg.getWorldQuaternion(orientation).invert());
+    // Solve the hinged shin against the wave under this heel, preserving limb length.
+    const a=-.36*vertical.y-.055*vertical.z, b=.055*vertical.y-.36*vertical.z;
+    const clearance=-.095+.165*T.MathUtils.smoothstep(bend,.40,.88);
+    for(let i=0;i<2;i++){
+      heel.getWorldPosition(point);
+      const height=swimLevel+swell(point.x,point.z,time)+clearance-hinge.y;
+      knee.rotation.x=T.MathUtils.clamp(Math.atan2(b,a)-Math.acos(T.MathUtils.clamp(height/Math.hypot(a,b),-1,1)),-.35,1.75);
+    }
   };
 }
 function crop(source,test) {
@@ -107,54 +131,101 @@ export async function createWearer() {
   const arms=[buildArm(torso,-1,contacts),buildArm(torso,1,contacts)];
   const legs=[buildLeg(torso,-1,contacts),buildLeg(torso,1,contacts)];
   const paddle=new T.Quaternion(), bladeAngle=new T.Euler();
-  const glint=oval(torso,new T.MeshBasicMaterial({color:0xffedbb}),[.108,.242,.115],[.012,.008,.005]);
-  const pouch=oval(torso,mat(0xb5b49a),[.165,-.15,.255],[.027,.046,.015]);
-  const tube=new T.Mesh(new T.TubeGeometry(new T.LineCurve3(v(0,0,0),v(0,1,0)),1,.004,8,false),seals);torso.add(tube);
-  const mouthpiece=oval(torso,seals,[0,0,0],[.009,.014,.009]);
-  const tubeStart=v(-.102,-.036,.206);
-  const activeHand=v(0,0,0);
+  const locator=v(.145,.180,.104), switchPoint=v(.09,.120,.145);
+  const liner=v(.012,.052,.179), pocket=v(.161,-.143,.248);
+  oval(torso,seals,switchPoint.toArray(),[.018,.024,.009]);
+  const lens=oval(torso,new T.MeshStandardMaterial({color:0xc6894b,emissive:0xffaa38}),[.09,.128,.155],[.010,.010,.006]);
+  const pouch=new T.Group();torso.add(pouch);
+  const packet=new T.Mesh(new T.BoxGeometry(.078,.099,.026),mat(0xcbc49e,.86));pouch.add(packet);
+  const binding=new T.Mesh(new T.BoxGeometry(.080,.015,.028),fabric);pouch.add(binding);
+  const tubeStart=v(-.112,-.047,.205), clip=v(-.091,.143,.141);
+  const hoseCurve=new T.QuadraticBezierCurve3(tubeStart,v(),v());
+  const segments=14, segmentGeometry=new T.CylinderGeometry(.005,.005,1,8);
+  const hose=new T.InstancedMesh(segmentGeometry,seals,segments);hose.frustumCulled=false;torso.add(hose);
+  const link=new T.Object3D(),start=v(),end=v();
+  const mouthpiece=oval(torso,mat(0xae7841),[0,0,0],[.010,.012,.017]);
+  const bite=v(),tip=v(),focus=v();
   const inverseTorso=new T.Quaternion();
   const neutralPitch=1.32;
   let lastKey=null;
   const hands=[v(-.27,0,.28),v(.27,0,.28)];
-  function pose(key,time,delta,snap,stroke) {
-    const swim=key==="swim", drift=Math.sin(time*1.6);
-    const blend=snap || lastKey===null?1:1-Math.exp(-delta*6);
-    torso.rotation.x=T.MathUtils.lerp(torso.rotation.x,swim?stroke[3]:key==="flotation"?-.22:.01,blend);
-    root.position.y=T.MathUtils.lerp(root.position.y,(swim?stroke[4]:key==="flotation"?-.005:.155)+drift*(swim?.003:.009),blend);
-    root.rotation.z=drift*(swim?.014:.012);
+  function pose(key,time,delta,snap,stroke,reach) {
+    const swim=key==="swim", float=key==="flotation", drift=Math.sin(time*1.6);
+    const blend=snap || lastKey===null?1:1-Math.exp(-delta*7);
+    const pitch=swim?stroke[3]:float?-.10-.53*reach:.01;
+    torso.rotation.x=T.MathUtils.lerp(torso.rotation.x,pitch,blend);
+    const rise=swim?stroke[4]+.45*swell(0,root.position.z,time):float?.030-.038*reach:.155;
+    root.position.y=T.MathUtils.lerp(root.position.y,rise+drift*(swim?.002:.005),blend);
+    root.rotation.z=drift*(swim?.014:.008);
     inverseTorso.copy(torso.quaternion).invert();
-    // The vest stays strapped at the chest. Flotation lets its collar lag the pitch of the shoulders slightly.
     const load=swim?neutralPitch-stroke[3]:0;
     vest.scene.rotation.x=T.MathUtils.lerp(vest.scene.rotation.x,-load*.30,blend);
     vest.scene.position.z=T.MathUtils.lerp(vest.scene.position.z,.063+load*.038,blend);
-    head.rotation.x=-torso.rotation.x*(swim?.69:.86)-.055;head.rotation.y=(swim?.038:.065)*Math.sin(time*.84);
-    const reach=.5-.5*Math.cos(time*2.30);
+    head.position.set(0,.256-(float?.025*reach:0),.010-(float?.039*reach:0));
+    head.rotation.x=float?.14-.23*reach:-torso.rotation.x*(swim?.69:.86)-.055;
+    head.rotation.y=(swim?.038:.022)*Math.sin(time*.84);
+    bite.set(0,.064,.106).applyQuaternion(head.quaternion).add(head.position);
+    tip.copy(clip).lerp(bite,reach);tip.z+=.056*Math.sin(Math.PI*reach);
+    pouch.visible=key==="supplies";
+    pouch.position.copy(pocket);pouch.position.y+=.138*reach;pouch.position.z+=.047*reach;
+    pouch.rotation.set(.12-.30*reach,-.22,.10);
+    const rest=v(),target=v();
     for(const [i,side] of [-1,1].entries()){
-      const target=swim?v(side*stroke[0],stroke[1],stroke[2]).applyQuaternion(inverseTorso):
-        v(side*(.275+.024*drift),-.22,.13);
-      if(!swim){
-        if(key==="flotation")target.set(side*.114,.16+.016*reach,.226);
-        if(key==="beacon" && side===1)target.set(.14,.18+.045*reach,.153);
-        if(key==="signal" && side===1)target.set(.119,.215+.019*reach,.15);
-        if(key==="sensing" && side===1)target.set(.056,.002+.012*reach,.252);
-        if(key==="hydration" && side===-1)target.set(-.095+.057*reach,.04+.245*reach,.239-.088*reach);
-        if(key==="supplies" && side===1)target.set(.165,-.127+.104*reach,.270);
-      }
+      rest.set(side*.25,-.215,.109);
+      target.copy(rest);
       if(swim){
-        // Present the palm to the backward sweep, then turn it flat during recovery.
+        const x=side*stroke[0],z=stroke[2];
+        target.set(x,swimLevel+swell(x,root.position.z+z,time)+stroke[1]-root.position.y,z).applyQuaternion(inverseTorso);
         const catchWeight=T.MathUtils.smoothstep(stroke[0],.12,.36);
         bladeAngle.set(Math.PI*.5+1.10*catchWeight,side*.25*catchWeight,0,"YXZ");
         paddle.setFromEuler(bladeAngle).premultiply(inverseTorso);
+      }else{
+        bladeAngle.set(.14,.10*side,side*.42);
+        if(float)target.set(side*(.20+.15*reach),.035-.24*reach,.17-.11*reach);
+        if(key==="beacon" && side===1)target.copy(locator).add(v(.064,-.075,.025)).lerp(rest,1-reach);
+        if(key==="signal" && side===1)target.copy(switchPoint).add(v(.048,-.096,.029)).lerp(rest,1-reach);
+        if(key==="sensing" && side===1){
+          target.copy(liner).add(v(.096,-.033,.012)).lerp(rest,1-reach);bladeAngle.z=1.07;
+        }
+        if(key==="hydration" && side===-1){
+          target.copy(tip).add(v(-.071,-.052,.004));bladeAngle.z=-.93;
+        }
+        if(key==="supplies" && side===1){
+          target.copy(pouch.position).add(v(.079,-.055,-.011));bladeAngle.z=.71;
+        }
+        paddle.setFromEuler(bladeAngle);
       }
-      hands[i].lerp(target,blend);arms[i](hands[i],swim?paddle:null);legs[i](stroke[5],swim?1:0);
+      const gripping=(key==="supplies" && side===1) || (key==="hydration" && side===-1);
+      const pointing=(key==="signal" || key==="beacon") && side===1;
+      hands[i].lerp(target,blend);
+      arms[i](hands[i],paddle,gripping?.78:pointing?.65*reach:0);
+      legs[i](stroke[5],swim?1:0,time);
     }
-    pouch.visible=key==="supplies";pouch.position.y=-.115+.105*reach;
-    glint.visible=key==="signal" && reach>.68;
-    activeHand.copy(tubeStart);
-    if(key==="hydration")activeHand.copy(hands[0]).add(v(-.015,.009,-.01));
-    along(tube,tubeStart,activeHand,1);tube.visible=key==="hydration";mouthpiece.position.copy(activeHand);mouthpiece.visible=tube.visible;
+    const lit=key==="signal" && reach>.92;
+    lens.material.emissiveIntensity=lit?2.8:.04;
+    hose.visible=mouthpiece.visible=key==="hydration";
+    if(hose.visible){
+      hoseCurve.v1.set(-.245,.041+.046*reach,.31);
+      hoseCurve.v2.copy(tip);mouthpiece.position.copy(tip);
+      for(let i=0;i<segments;i++){
+        hoseCurve.getPoint(i/segments,start);hoseCurve.getPoint((i+1)/segments,end);
+        link.position.addVectors(start,end).multiplyScalar(.5);
+        end.sub(start);link.scale.y=end.length()+.001;
+        link.quaternion.setFromUnitVectors(up,end.normalize());
+        link.updateMatrix();hose.setMatrixAt(i,link.matrix);
+      }
+      hose.instanceMatrix.needsUpdate=true;
+    }
+    if(!swim){
+      if(float)focus.set(-.088,.237,-.057);
+      if(key==="beacon")focus.copy(locator);
+      if(key==="signal")focus.copy(lens.position);
+      if(key==="sensing")focus.copy(liner);
+      if(key==="hydration")focus.copy(tip);
+      if(key==="supplies")focus.copy(pouch.position);
+      torso.localToWorld(focus);
+    }
     lastKey=key;
   }
-  return {root,pose,contacts};
+  return {root,pose,contacts,focus};
 }

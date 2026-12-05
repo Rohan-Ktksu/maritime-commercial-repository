@@ -1,3 +1,4 @@
+import {swell} from "./stroke.js";
 import * as T from "three";
 
 const slots=20, life=1.05, sprayCount=112;
@@ -69,7 +70,7 @@ export async function addStrokeWater(scene,water,contacts) {
     for(let i=0;i<contacts.length;i++){
       contacts[i].getWorldPosition(here);
       if(active && dt>0){
-        const surface=water.position.y+.036*Math.sin(-3.3*here.z+1.2*here.x+time*1.6)+.023*Math.sin(5.1*here.x+2.1*here.z+time*1.25);
+        const surface=water.position.y+swell(here.x,here.z,time);
         const backward=(previous[i].z-here.z+distance-prevDistance)/dt;
         const down=(previous[i].y-here.y)/dt;
         const foot=i>=2;

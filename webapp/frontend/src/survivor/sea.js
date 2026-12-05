@@ -1,3 +1,4 @@
+import {swimLevel} from "./stroke.js";
 import * as T from "three";
 import { addStrokeWater } from "./strokeWater.js";
 import { Water } from "three/addons/objects/Water.js";
@@ -36,7 +37,12 @@ export async function ocean(scene,renderer,contacts) {
   scene.add(new T.HemisphereLight(0xf0f5ff,0x788b8d,1.55));
   const sun=new T.DirectionalLight(0xffedd1,2.0);sun.position.set(-2,3,2);scene.add(sun);
   const rim=new T.DirectionalLight(0xd1e9ff,1.6);rim.position.set(2,2,-2);scene.add(rim);
-  const water=new Water(new T.PlaneGeometry(76,76,220,220),{
+  // Concentrate surface vertices around the body so the visible waterline tracks the rig.
+  const grid=new T.PlaneGeometry(76,76,220,220);
+  const points=grid.attributes.position;
+  const concentrate=value=>value*(.2+.8*(value/38)**2);
+  for(let i=0;i<points.count;i++)points.setXY(i,concentrate(points.getX(i)),concentrate(points.getY(i)));
+  const water=new Water(grid,{
     textureWidth:400,textureHeight:400,waterNormals:rippleMap(),sunDirection:sun.position.clone().normalize(),
     waterColor:0x16484c,sunColor:0xe3e8dc,distortionScale:.36,fog:true,
   });
@@ -86,7 +92,7 @@ export async function ocean(scene,renderer,contacts) {
     water.material.uniforms.swimWake.value=T.MathUtils.lerp(water.material.uniforms.swimWake.value,key==="swim"?speed:0,blend);
     sky.position.z=distance;water.position.z=distance;water.material.uniforms.swimmerDistance.value=distance;
     water.material.uniforms.time.value=time;
-    water.position.y=T.MathUtils.lerp(water.position.y,key==="swim"?-.020:key==="flotation"?-.045:-.19,blend);
+    water.position.y=T.MathUtils.lerp(water.position.y,key==="swim"?swimLevel:key==="flotation"?-.045:-.19,blend);
     moveStrokeWater(key,time,dt,distance,bend);
   };
 }
