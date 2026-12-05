@@ -57,7 +57,11 @@ function buildLeg(group,side) {
   oval(knee,fabric,[0,-.02,.05],[.070,.091,.055]);
   oval(knee,neoprene,[0,-.175,-.015],[.067,.20,.073]);
   oval(knee,seals,[0,-.36,.05],[.064,.065,.139]);
-  return (t,swim)=>{leg.rotation.x=-.18+swim*(.42+.23*Math.sin(t*3+side));knee.rotation.x=-.18-swim*(.42+.30*Math.cos(t*3+side));};
+  return (bend,swimming)=>{
+    leg.rotation.x=-.18+swimming*(.15+.32*bend);
+    leg.rotation.z=side*swimming*(.055+.24*bend);
+    knee.rotation.x=-.18-swimming*bend;
+  };
 }
 function crop(source,test) {
   const g=source.clone(),pos=g.attributes.position,idx=source.index?.array;
@@ -108,17 +112,16 @@ export async function createWearer() {
   const activeHand=v(0,0,0);
   let lastKey=null;
   const hands=[v(-.27,0,.28),v(.27,0,.28)];
-  function pose(key,time,delta,still) {
-    const swim=key==="swim", drift=still?0:Math.sin(time*1.6);
-    const blend=still || lastKey===null?1:1-Math.exp(-delta*6);
-    torso.rotation.x=T.MathUtils.lerp(torso.rotation.x,swim?.57:key==="flotation"?-.22:.01,blend);
-    root.position.y=T.MathUtils.lerp(root.position.y,(swim?.102:key==="flotation"?-.005:.155)+drift*.009,blend);
+  function pose(key,time,delta,snap,stroke) {
+    const swim=key==="swim", drift=Math.sin(time*1.6);
+    const blend=snap || lastKey===null?1:1-Math.exp(-delta*6);
+    torso.rotation.x=T.MathUtils.lerp(torso.rotation.x,swim?stroke[3]:key==="flotation"?-.22:.01,blend);
+    root.position.y=T.MathUtils.lerp(root.position.y,(swim?stroke[4]:key==="flotation"?-.005:.155)+drift*(swim?.003:.009),blend);
     root.rotation.z=drift*(swim?.037:.012);
-    head.rotation.x=-torso.rotation.x*.86-.055;head.rotation.y=.09*Math.sin(time*.84);
+    head.rotation.x=-torso.rotation.x*.86-.055;head.rotation.y=(swim?.038:.065)*Math.sin(time*.84);
     const reach=.5-.5*Math.cos(time*2.30);
     for(const [i,side] of [-1,1].entries()){
-      const cycle=time*2.5, t=(1+Math.cos(cycle))/2;
-      const target=swim?v(side*(.19+.29*(1-t)),.018+.047*Math.sin(cycle),.13+.41*t):
+      const target=swim?v(side*stroke[0],stroke[1],stroke[2]):
         v(side*(.275+.024*drift),-.22,.13);
       if(!swim){
         if(key==="flotation")target.set(side*.114,.16+.016*reach,.226);
@@ -128,7 +131,7 @@ export async function createWearer() {
         if(key==="hydration" && side===-1)target.set(-.095+.057*reach,.04+.245*reach,.239-.088*reach);
         if(key==="supplies" && side===1)target.set(.165,-.127+.104*reach,.270);
       }
-      hands[i].lerp(target,blend);arms[i](hands[i]);legs[i](time,swim?1:0);
+      hands[i].lerp(target,blend);arms[i](hands[i]);legs[i](stroke[5],swim?1:0);
     }
     pouch.visible=key==="supplies";pouch.position.y=-.115+.105*reach;
     glint.visible=key==="signal" && reach>.68;

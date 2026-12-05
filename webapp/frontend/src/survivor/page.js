@@ -66,7 +66,13 @@ let filmVisible=false, filmPaused=media.matches;
 
 function syncFilm() {
   if(!filmVisible || document.hidden || filmPaused) film.pause();
-  else film.play().catch(()=>{filmPaused=true;filmButton.textContent="Play swim film";});
+  else film.play().catch(error=>{
+    // Scrolling out of view can interrupt a pending play request. Resume on return.
+    if(error.name==="AbortError")return;
+    filmPaused=true;
+    filmButton.textContent="Play swim film";
+    filmButton.setAttribute("aria-pressed","true");
+  });
   filmButton.textContent=filmPaused?"Play swim film":"Pause swim film";
   filmButton.setAttribute("aria-pressed",String(filmPaused));
 }

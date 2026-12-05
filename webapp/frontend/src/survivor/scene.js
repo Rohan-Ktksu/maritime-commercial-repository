@@ -1,5 +1,6 @@
 import * as T from "three";
 import {createWearer} from "./wearer.js";
+import {sampleStroke,strokePeriod} from "./stroke.js";
 import {ocean} from "./sea.js";
 
 // Camera positions and sight lines are in garment coordinates, in metres.
@@ -19,28 +20,51 @@ export async function createScene(canvas) {
   const moveSea=ocean(scene,renderer);
   const wearer=await createWearer();scene.add(wearer.root);
   const aim=new T.Vector3(),goal=new T.Vector3(),look=new T.Vector3();
+  const rig=new T.Vector3(), aimVelocity=new T.Vector3(), rigVelocity=new T.Vector3();
+  const stroke=new Float32Array(7);
   let distance=0;
-  let key="swim",frame=0,last=0,time=1.5,visible=false,playing=false,snap=true;
+  let key="swim",frame=0,last=0,time=0,visible=false,playing=false,snap=true;
+
+  // Ease out of the previous shot with its current velocity, including on a quick reversal.
+  function settle(value,velocity,destination,dt) {
+    const rate=7, decay=Math.exp(-rate*dt);
+    for(const axis of ["x","y","z"]){
+      const gap=value[axis]-destination[axis];
+      const slope=velocity[axis]+rate*gap;
+      value[axis]=destination[axis]+(gap+slope*dt)*decay;
+      velocity[axis]=(velocity[axis]-rate*slope*dt)*decay;
+    }
+  }
   function size() {
     const w=canvas.parentElement.clientWidth,h=canvas.parentElement.clientHeight;
-    if(w && h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+    if(w && h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(!playing)snap=true;}
   }
   function draw(now) {
     frame=0;
     if(!visible)return;
-    const dt=last?Math.min((now-last)/1000,.08):1/60;last=now;
-    if(playing){
-      time+=dt;
-      if(key==="swim")distance+=dt*(.17+.073*Math.sin(time*2.5));
-    }
+    const dt=playing && last?Math.min((now-last)/1000,.085):0;last=now;
+    time+=dt;
+    sampleStroke(time,stroke);
+    if(key==="swim")distance+=dt*stroke[6];
     wearer.root.position.z=distance;
-    const blend=snap || !playing?1:1-Math.exp(-dt*4.6);
     goal.fromArray(shots[key][0]);look.fromArray(shots[key][1]);
-    if(camera.aspect<1.25)goal.sub(look).multiplyScalar(1.13).add(look);
-    if(playing){goal.x+=.032*Math.sin(time*.39);goal.y+=.010*Math.sin(time*.75);}
-    goal.z+=distance;look.z+=distance;
-    camera.position.lerp(goal,blend);aim.lerp(look,blend);camera.lookAt(aim);
-    wearer.pose(key,time,dt,snap || !playing);moveSea(time,key,blend,distance);renderer.render(scene,camera);
+    if(key==="swim"){
+      // Three strokes per shot. Establish the swimmer, approach the collar, then open out on the glide.
+      const approach=.5-.5*Math.cos(2*Math.PI*time/(3*strokePeriod));
+      const yaw=.78-.47*approach, range=2.10-.53*approach;
+      look.set(.035*approach,.14+.063*approach,.11);
+      goal.set(look.x+range*Math.sin(yaw),.39+.075*approach,look.z+range*Math.cos(yaw));
+    }
+    if(camera.aspect<1.25)goal.sub(look).multiplyScalar(1.16).add(look);
+    if(snap){
+      rig.copy(goal);aim.copy(look);rigVelocity.set(0,0,0);aimVelocity.set(0,0,0);
+    }else{
+      settle(rig,rigVelocity,goal,dt);settle(aim,aimVelocity,look,dt);
+    }
+    camera.position.copy(rig);camera.position.z+=distance;
+    camera.lookAt(aim.x,aim.y,aim.z+distance);
+    const blend=snap?1:1-Math.exp(-dt*5);
+    wearer.pose(key,time,dt,snap,stroke);moveSea(time,key,blend,distance);renderer.render(scene,camera);
     snap=false;
     if(playing)queue();
   }
