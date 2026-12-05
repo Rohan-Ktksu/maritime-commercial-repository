@@ -846,7 +846,7 @@ CORE_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                    xmlns:dcterms="http://purl.org/dc/terms/"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <dc:title>All-Domain Naval and Merchant Survival Vest</dc:title>
-  <dc:creator>Antigravity</dc:creator>
+  <dc:creator/>
 </cp:coreProperties>"""
 
 APP_XML = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
