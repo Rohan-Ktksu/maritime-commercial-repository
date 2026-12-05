@@ -1,11 +1,12 @@
 import * as THREE from "three";
+import { hybridVestUrl } from "./vestAsset.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 const root = document.getElementById("maritime-motion-design");
 const studioStage = root.querySelector(".stage");
-const modelFiles = { hybrid: "/field/hybrid.glb", merchant: "/field/merchant.glb", csar: "/field/csar.glb" };
+const modelFiles = { hybrid: hybridVestUrl, merchant: "/field/merchant.glb", csar: "/field/csar.glb" };
 const status = root.querySelector("[data-vest-status]");
 const pauseButton = root.querySelector("[data-vest-pause]");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -23,6 +24,17 @@ const poses = {
   beacon: [0.28, 0.14, 1.08, 0.13, 0.46, 0.14],
   supplies: [-0.63, 0.03, 1.27, -0.14, -0.14, 0.11],
 };
+const hybridPoses = {
+  overview: poses.overview,
+  flotation: [.30, .24, 1.49, -.04, .41, -.045],
+  beacon: [.38, .15, 1.04, .20, .46, .025],
+  supplies: [.46, .12, 1.12, .245, -.235, .28],
+};
+const hybridMarks = [
+  new THREE.Vector3(.20, .46, .025),
+  new THREE.Vector3(-.12, .45, -.055),
+  new THREE.Vector3(.245, -.235, .28),
+];
 const focusKeys = ["beacon", "flotation", "supplies"];
 const walkStops = [
   [0.00, "flotation"], [0.12, "flotation"], [0.43, "beacon"],
@@ -33,7 +45,6 @@ const markPositions = [
   new THREE.Vector3(-0.10, 0.34, 0.21),
   new THREE.Vector3(-0.20, -0.15, 0.25),
 ];
-const clipBottom = { hybrid: -0.45, merchant: -0.39 };
 const variantNames = { hybrid: "Hybrid vest", merchant: "Merchant vest", csar: "CSAR vest" };
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -74,12 +85,12 @@ function normalizeModel(gltf, variant) {
   model.traverse(child => {
     if (!child.isMesh) return;
     if (!child.geometry.getAttribute("normal")) child.geometry.computeVertexNormals();
+    if (variant === "hybrid") return;
     const materials = Array.isArray(child.material) ? child.material : [child.material];
     for (const material of materials) {
       material.roughness = Math.max(material.roughness, 0.39);
-      const bottom = clipBottom[variant];
-      if (bottom !== undefined) {
-        material.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -bottom)];
+      if (variant === "merchant") {
+        material.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.39)];
       }
     }
   });
@@ -140,7 +151,8 @@ function projectHeroMarkers(view) {
   const pinBounds = markerLayer.getBoundingClientRect();
   const viewBounds = view.element.getBoundingClientRect();
   [...markerLayer.querySelectorAll("button")].forEach((button, index) => {
-    projected.copy(markPositions[index]).project(camera);
+    const marks = ["hero", "hybrid"].includes(studioStage.dataset.variant) ? hybridMarks : markPositions;
+    projected.copy(marks[index]).project(camera);
     const x = viewBounds.left - pinBounds.left + (projected.x * 0.5 + 0.5) * viewBounds.width;
     const y = viewBounds.top - pinBounds.top + (0.5 - projected.y * 0.5) * viewBounds.height;
     button.style.setProperty("--x", x.toFixed(1) + "px");
@@ -161,7 +173,8 @@ function currentPose(view) {
   if (view.key === "hero") {
     if (studioStage.dataset.mode === "inspect") {
       const marker = studioStage.querySelector(".pin[aria-pressed='true']");
-      return poses[focusKeys[Number(marker?.dataset.feature ?? 0)]];
+      const selected = ["hero", "hybrid"].includes(studioStage.dataset.variant) ? hybridPoses : poses;
+      return selected[focusKeys[Number(marker?.dataset.feature ?? 0)]];
     }
     const pose = poses.overview.slice();
     pose[0] += spinAngle;
@@ -170,8 +183,8 @@ function currentPose(view) {
   const endIndex = walkStops.findIndex(([stop], index) => index > 0 && view.progress <= stop);
   const [startPoint, startName] = walkStops[endIndex - 1];
   const [endPoint, endName] = walkStops[endIndex];
-  const start = poses[startName];
-  const end = poses[endName];
+  const start = hybridPoses[startName];
+  const end = hybridPoses[endName];
   const fraction = (view.progress - startPoint) / (endPoint - startPoint);
   const descendsToPocket = startName === "beacon" && endName === "supplies";
   const phase = descendsToPocket

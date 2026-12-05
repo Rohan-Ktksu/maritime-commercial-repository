@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Follow a swimmer through six systems of the maritime survival vest concept.">
+  <title>At the waterline — Maritime Survival Lab</title>
+  <link rel="stylesheet" href="/src/field/field.css">
+  <link rel="stylesheet" href="/src/survivor/survivor.css">
+</head>
+<body class="survivor-page">
+<a class="button skip" href="#chapters">Skip to the survivor study</a>
+<header class="study-header wrap"><a class="brand" href="/"><span class="mark" aria-hidden="true">MS</span><span>Maritime<br>Survival Lab</span></a>
+  <nav aria-label="Study navigation"><a href="/#studio">Vest studio</a><a href="/#simulator">Simulator</a></nav></header>
+<main>
+  <section class="waterline-cover" aria-labelledby="cover-title">
+    <video id="swim-film" muted loop playsinline preload="none" poster="/survivor/swim-cover.jpg" aria-label="A survivor swims through open water wearing the textured Hybrid vest"><source src="/survivor/hybrid-swim.mp4" type="video/mp4"></video>
+    <div class="cover-copy wrap"><p class="label">Survivor study</p><h1 id="cover-title">At the<br>waterline.</h1>
+      <p>Follow one swimmer from the first stroke to the equipment within reach.</p>
+      <a href="#swim" class="button">Explore the swim <span aria-hidden="true">↓</span></a> <button class="button film-play" id="film-play" aria-controls="swim-film" type="button">Play swim film</button></div>
+  </section>
+  <div class="study-body wrap" id="chapters">
+    <div class="study-plate">
+      <figure class="scene-figure">
+        <div class="scene-top"><span class="label">Survivor study</span><span class="label" id="scene-counter">01 / 07</span></div>
+        <div class="ocean-viewport" id="viewport">
+          <img id="scene-poster" src="/survivor/swim.jpg" alt="Swimmer in the Hybrid vest">
+          <canvas id="ocean-view" aria-label="Animated survivor demonstration" role="img" hidden></canvas>
+        </div>
+        <figcaption><strong id="scene-title">Open-water swim</strong><span id="scene-status" class="small" role="status">Loading 3D scene…</span></figcaption>
+        <div class="scene-controls"><button id="play" type="button" aria-pressed="false" disabled>Pause motion</button>
+          <div class="step-controls"><button id="previous" aria-label="Previous demonstration" disabled>←</button><button id="next" aria-label="Next demonstration">→</button></div></div>
+      </figure>
+    </div>
+    <div class="scene-chapters">
+      <article id="swim"><p class="label">Open water</p><h2>Open-water swim</h2><p>The swimmer reaches forward, sweeps both arms outward and recovers. Watch how the collar sits against the shoulders through the stroke.</p></article>
+      <article id="flotation"><p class="label">Flotation and fit</p><h2>Settle into the collar</h2><p>As the swimmer leans back, the two padded lobes wrap around the neck. Both hands trace the front of the collar.</p></article>
+      <article id="beacon"><p class="label">Distress beacon</p><h2>Reach the beacon</h2><p>The swimmer brings a glove to the shoulder-mounted locator. Its antenna extends above the upper edge of the vest.</p></article>
+      <article id="signal"><p class="label">Light and sound</p><h2>Mark a position</h2><p>The swimmer reaches for the upper-chest signal module. Its lens lights to show where a visual alert would originate.</p></article>
+      <article id="sensing"><p class="label">Chest sensing</p><h2>Find the sensor liner</h2><p>A hand rests at the sternum, over the liner where the concept places its contact sensors. Explore the simulated readings in the rescue console.</p><a href="/#simulator">Open the simulator ↗</a></article>
+      <article id="hydration"><p class="label">Hydration</p><h2>Lift the drinking tube</h2><p>The side pouch feeds a tube routed up the shoulder. The swimmer brings the mouthpiece toward the face while the pouch stays secured.</p></article>
+      <article id="supplies"><p class="label">Thermal storage</p><h2>Reach into the supply pocket</h2><p>The swimmer reaches into the open pocket and lifts the small pack above the waterline.</p><a href="/#walkthrough">Inspect the vest on its own ↗</a></article>
+    </div>
+  </div>
+</main>
+<footer class="study-footer wrap"><a href="/">← Maritime Survival Lab</a>
+  <details><summary>Model credits</summary><p>Wearer face adapted from <a href="https://www.triplegangers.com/">Infinite, 3D Head Scan by Lee Perry-Smith</a>, under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. The scan was cropped and fitted to the animated hood.</p></details></footer>
+<script type="module" src="/src/survivor/page.js"></script>
+</body></html>
