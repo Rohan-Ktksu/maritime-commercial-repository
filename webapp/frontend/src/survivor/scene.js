@@ -11,7 +11,7 @@ const shots={
   signal:   [[-.19,.74,.80],[.038,.218,-.027]],
   sensing:  [[.19,.83,.70],[.013,.20,.025]],
   hydration:[[.32,.67,.80],[-.022,.267,-.092]],
-  supplies: [[.33,.72,.74],[.11,.213,.18]],
+  supplies: [[-.26,.72,.81],[.068,.21,.11]],
 };
 export async function createScene(canvas,onFocus) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:"low-power"});

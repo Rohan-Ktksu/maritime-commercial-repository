@@ -1,3 +1,5 @@
+import {articulateGlove} from "./glove.js";
+import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {fitGaze,fitMouth} from "./face.js";
 import {loadClearance} from "./handContact.js";
 import {swell,swimLevel} from "./stroke.js";
@@ -34,39 +36,19 @@ function buildArm(group,side,contacts,surface) {
   cuff.rotation.z=.035;
   const palm=new T.Group();group.add(palm);
   contacts.push(oval(palm,seals,[0,.030,0],[.035,.048,.017]));
-  const fingers=[];
-  for(let i=0;i<4;i++){
-    const knuckle=new T.Group(),joint=new T.Group();
-    knuckle.position.set(side*(i-1.5)*.016,.066-Math.abs(i-1)*.004,0);
-    palm.add(knuckle);knuckle.add(joint);
-    const length=.026-Math.abs(i-1)*.002;
-    oval(knuckle,seals,[0,length/2,0],[.009,length*.66,.009]);
-    joint.position.y=length;
-    oval(joint,seals,[0,.012,0],[.008,.018,.008]);
-    oval(knuckle,fabric,[0,.012,.006],[.0078,.011,.004]);
-    fingers.push({knuckle,joint});
-  }
-  const thumb=new T.Group();thumb.position.set(-side*.034,.028,.002);palm.add(thumb);
-  oval(thumb,seals,[0,.024,0],[.012,.030,.012]);
+  const glove=articulateGlove(palm,side,oval,seals,fabric);
   const shoulder=v(side*.207,.167,0);
   oval(group,neoprene,shoulder.toArray(),[.084,.082,.079]);
   const sample=v(),candidate=v(),best=v();
-  return (hand,paddle,grip,pointing,avoid,socket,contact)=>{
-    for(const [i,{knuckle,joint}] of fingers.entries()){
-      const bend=pointing && i===0?0:grip;
-      knuckle.rotation.set(-1.04*bend,0,side*(1.5-i)*.047*(1-bend));
-      joint.rotation.x=-1.31*bend;
-    }
-    thumb.rotation.set(-.85*grip,side*.25*grip,side*(.74-1.01*grip));
+  return (hand,paddle,grip,pointing,avoid,socket,contact,item,grasp,approach)=>{
+    glove.pose(item,grasp,grip,pointing,approach);
     // Lift the palm and finger pads clear of the sampled shell during the entire approach.
     if(avoid){
       sample.set(0,.030,0).applyQuaternion(paddle).add(hand);
       let correction=Math.max(0,surface(sample.x,sample.y)+.024-sample.z);
-      for(const {knuckle,joint} of fingers){
-        // Sample each bent fingertip in hand space. The extended index has its own trajectory.
-        sample.set(0,.025,0).applyQuaternion(joint.quaternion).add(joint.position)
-          .applyQuaternion(knuckle.quaternion).add(knuckle.position).applyQuaternion(paddle).add(hand);
-        correction=Math.max(correction,surface(sample.x,sample.y)+.008-sample.z);
+      for(const pad of glove.pads){
+        sample.copy(pad).applyQuaternion(paddle).add(hand);
+        correction=Math.max(correction,surface(sample.x,sample.y)+.006-sample.z);
       }
       hand.z+=avoid*correction;
     }
@@ -180,7 +162,7 @@ export async function createWearer() {
   oval(torso,fabric,[.100,.108,.159],[.014,.014,.022]);
   const pushButton=oval(torso,seals,[.100,.108,.158],[.009,.009,.011]);
   const pouch=new T.Group();torso.add(pouch);
-  const packet=new T.Mesh(new T.BoxGeometry(.078,.099,.026),mat(0xcbc49e,.86));pouch.add(packet);
+  const packet=new T.Mesh(new RoundedBoxGeometry(.078,.099,.026,3,.003),mat(0xcbc49e,.86));pouch.add(packet);
   const binding=new T.Mesh(new T.BoxGeometry(.080,.015,.028),fabric.clone());pouch.add(binding);
   // The scanned pocket has a single-sided interior. Hide the part of the pack below its rim.
   const pocketSpace={value:pouch.matrix};
@@ -201,13 +183,23 @@ export async function createWearer() {
   const mouthpiece=oval(torso,mat(0xae7841),[0,0,0],[.010,.012,.017]);
   const nozzle=new T.Group();torso.add(nozzle);
   nozzle.attach(mouthpiece);
-  mouthpiece.position.set(.021,.001,-.005);mouthpiece.scale.set(.027,.009,.010);
-  oval(nozzle,seals,[0,0,0],[.016,.012,.012]);
+  mouthpiece.position.set(.042,.001,-.004);mouthpiece.scale.set(.023,.009,.009);
+  const sleeve=new T.Mesh(new T.CapsuleGeometry(.0105,.054,5,18),seals);
+  sleeve.rotation.z=Math.PI/2;nozzle.add(sleeve);
+  for(const x of [-.026,.026]){
+    const ridge=new T.Mesh(new T.TorusGeometry(.0104,.0012,6,24),fabric);
+    ridge.rotation.y=Math.PI/2;ridge.position.x=x;nozzle.add(ridge);
+  }
   const beaconGuard=new T.Group();torso.add(beaconGuard);beaconGuard.position.copy(locator);
   oval(beaconGuard,fabric,[0,.015,.017],[.016,.023,.011]);
   oval(beaconGuard,mat(0xc08c4f),[0,.030,.028],[.011,.012,.006]);
   const bite=v(),tip=v(),focus=v(),anchor=v(),socket=v(),rest=v(),target=v(),strokeHand=v();
+  const packGripTurn=new T.Quaternion().setFromAxisAngle(up,Math.PI);
   const inverseTorso=new T.Quaternion(),swimPalm=new T.Quaternion();
+  const eyeOffset=v(-.005,.144,.092), eyes=v(),sight=v(),attentionTarget=v(),guide=v();
+  function biteGuide(){
+    return guide.set(-.080,.049,.182).add(head.position);
+  }
   const neutralPitch=1.32, smooth=T.MathUtils.smoothstep, mix=T.MathUtils.lerp;
   let lastKey=null;
   const hands=[v(-.27,0,.28),v(.27,0,.28)], pads=[v(),v()];
@@ -215,7 +207,7 @@ export async function createWearer() {
   // stage advances through reach, grasp and use, then retraces them to stow and release.
   function pose(key,time,delta,snap,stroke,stage,drive=key==="swim"?1:0) {
     const swim=key==="swim",float=key==="flotation",drift=Math.sin(time*1.6);
-    const approach=smooth(stage,.03,.42),grasp=smooth(stage,.42,.56),use=smooth(stage,.57,.91);
+    const approach=smooth(stage,.10,.40),grasp=smooth(stage,.39,.65),use=smooth(stage,.66,.94);
     const blend=snap || lastKey===null?1:1-Math.exp(-delta*12);
     const bob=swell(0,root.position.z,time);
     const pitched=-.89+.052*Math.sin(time*1.2)+.12*use*(key==="supplies" || key==="hydration");
@@ -226,24 +218,39 @@ export async function createWearer() {
     inverseTorso.copy(torso.quaternion).invert();
     const load=drive*(neutralPitch-stroke[3]);
     vest.scene.rotation.x=-load*.30;vest.scene.position.z=.063+load*.038;
-    gaze(time,key==="hydration"?-1:1,swim?0:.72*approach);
     const breathing=.5+.5*Math.sin(time*2.2);
-    head.position.set(0,mix(.234,.256,drive),mix(-.024,.010,drive));
-    head.rotation.x=mix(.18+.17*use*(key==="hydration" || key==="supplies"),-torso.rotation.x*.69-.055,drive);
-    head.rotation.y=.035*Math.sin(time*.84)+(key==="hydration"?-.12:key==="beacon"?.12:0)*approach;
+    const attention=!swim && !float?(1-drive)*smooth(stage,0,.10):0;
+    head.position.set(0,mix(.234,.256,drive)+.024*attention,mix(-.024,.010,drive)+.036*attention);
+    pouch.position.copy(pocket);
+    if(key==="supplies"){pouch.position.x-=.043*use;pouch.position.y+=.14*use;pouch.position.z+=.091*use;}
+    pouch.rotation.set(.12-.30*(key==="supplies"?use:0),-.22+.37*(key==="supplies"?use:0),.10);
+    const packetEdge=v(.010,.0495,0).applyQuaternion(pouch.quaternion);
+    attentionTarget.copy(key==="hydration"?clip:key==="supplies"?pouch.position:key==="beacon"?locator:key==="signal"?pushButton.position:liner);
+    if(key==="hydration"){
+      // Follow the approaching sleeve, keeping the fixation a little outboard at the lips.
+      attentionTarget.lerp(biteGuide(),use);
+    }
+    eyes.copy(eyeOffset).add(head.position);
+    sight.subVectors(attentionTarget,eyes);
+    const yaw=T.MathUtils.clamp(Math.atan2(sight.x,Math.max(.028,sight.z)),-.72,.72);
+    const pitch=T.MathUtils.clamp(Math.atan2(-sight.y,Math.hypot(sight.x,sight.z)),0,.79);
+    const neutral=mix(.18,-torso.rotation.x*.69-.055,drive);
+    const follow=snap || lastKey===null?1:1-Math.exp(-5.5*delta);
+    head.rotation.order="YXZ";
+    head.rotation.x=mix(head.rotation.x,mix(neutral,mix(pitch,.31,key==="hydration"?use:0),attention),follow);
+    head.rotation.y=mix(head.rotation.y,mix(.025*Math.sin(time*.84),yaw*.84*(1-(key==="hydration"?.61*use:0)),attention),follow);
+    eyes.copy(eyeOffset).applyQuaternion(head.quaternion).add(head.position);
+    sight.subVectors(attentionTarget,eyes).applyQuaternion(head.quaternion.clone().invert());
+    gaze(time,sight,attention);
     const sip=key==="hydration"?smooth(use,.78,.99):0;
     face.morphTargetInfluences[0]=mix(.13+.29*breathing+.47*(key==="hydration"?Math.sin(Math.PI*use):0),.10+.035*breathing,sip);
     face.morphTargetInfluences[1]=sip*(.83+.14*Math.sin(time*4.2));
     bite.set(-.003,.060+.44*.051,2.25*.051).applyQuaternion(head.quaternion).add(head.position);
     tip.copy(clip);
     if(key==="hydration"){
-      tip.lerp(bite.clone().add(v(-.044,-.001,.008)),use);
+      tip.lerp(bite.clone().add(v(-.064,-.001,.004)),use);
       tip.z+=.066*Math.sin(Math.PI*use);
     }
-    pouch.position.copy(pocket);
-    if(key==="supplies"){pouch.position.y+=.14*use;pouch.position.z+=.052*use;}
-    pouch.rotation.set(.12-.3*(key==="supplies"?use:0),-.22,.10);
-    const packetEdge=v(.031,.046,.016).applyQuaternion(pouch.quaternion);
     beaconGuard.rotation.x=key==="beacon"?-.58*use:0;
     pushButton.position.z=.180-(key==="signal"?.003*use:0);
     for(const [i,side] of [-1,1].entries()){
@@ -258,11 +265,11 @@ export async function createWearer() {
       bladeAngle.set(.27,.12*side,side*.52);
       socket.set(0,.070,-.025);
       if(active){
-        if(key==="beacon"){anchor.set(0,.032,.035).applyQuaternion(beaconGuard.quaternion).add(locator);bladeAngle.z=.72;}
+        if(key==="beacon"){anchor.set(0,.032,.035).applyQuaternion(beaconGuard.quaternion).add(locator);bladeAngle.set(-.46,.12,.72);}
         if(key==="signal"){anchor.copy(pushButton.position);anchor.z+=.018-.007*use;socket.set(-.024,.114,-.003);bladeAngle.set(-.65,.10,.55);}
         if(key==="sensing"){anchor.copy(liner);anchor.z+=.024-.006*use;socket.set(0,.038,-.018);bladeAngle.z=1.23;}
-        if(key==="hydration"){anchor.copy(tip);bladeAngle.z=-1.20;}
-        if(key==="supplies"){anchor.copy(pouch.position).add(packetEdge);bladeAngle.z=.98;}
+        if(key==="hydration"){anchor.copy(tip);socket.set(0,.072,-.020);bladeAngle.set(-.50-.64*use,0,0);}
+        if(key==="supplies"){anchor.copy(pouch.position).add(packetEdge);socket.set(0,.069,-.027);bladeAngle.setFromQuaternion(paddle.copy(pouch.quaternion).multiply(packGripTurn));}
         paddle.setFromEuler(bladeAngle);
         target.copy(anchor).sub(socket.clone().applyQuaternion(paddle)).lerp(rest,1-approach);
         // Travel outside the chest before turning inward towards the hardware.
@@ -280,7 +287,8 @@ export async function createWearer() {
       swimPalm.setFromEuler(bladeAngle).premultiply(inverseTorso);
       paddle.slerp(swimPalm,drive);
       wrists[i].slerp(paddle,blend);hands[i].lerp(target,blend);
-      arms[i](hands[i],wrists[i],grip,pointing,1-drive,socket,pads[i]);
+      const item=active && key==="hydration"?"tube":active && key==="supplies"?"pack":null;
+      arms[i](hands[i],wrists[i],grip,pointing,1-drive,socket,pads[i],item,grasp,approach);
       legs[i](stroke[5],drive,time);
     }
     // Once grasped, the carried item follows the solved hand, including contact corrections.
@@ -293,7 +301,7 @@ export async function createWearer() {
     hoseCurve.v1.set(-.21,.035,.275);
     // Lead the hose in below the grip from the chest side, clear of the working forearm.
     hoseCurve.v2.copy(tip).add(v(-.066+.125*lift,-.065-.043*lift,.065));
-    hoseCurve.v3.copy(tip);
+    hoseCurve.v3.copy(tip);hoseCurve.v3.x-=.036;
     for(let i=0;i<segments;i++){
       hoseCurve.getPoint(i/segments,start);hoseCurve.getPoint((i+1)/segments,end);
       link.position.addVectors(start,end).multiplyScalar(.5);
