@@ -1,3 +1,4 @@
+import {buildSleeve,loadSleeveFabric} from "./sleeve.js";
 import {articulateGlove} from "./glove.js";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {fitGaze,fitMouth} from "./face.js";
@@ -16,51 +17,9 @@ const ball=new T.SphereGeometry(1,28,20);
 function oval(group,material,position,scale) {
   const mesh=new T.Mesh(ball,material);mesh.position.set(...position);mesh.scale.set(...scale);group.add(mesh);return mesh;
 }
-// Build one continuous neoprene surface from the shoulder cap to the wrist seal.
-function buildSleeve(group,upperLength,lowerLength) {
-  const bend=.072;
-  const upperProfile=[[-.064,.004],[-.057,.032],[-.042,.052],[-.017,.066],[.018,.074],[.065,.074],[.104,.069],[.153,.062],[upperLength-bend,.052]];
-  const lowerProfile=[[bend,.052],[.098,.050],[.133,.047],[.166,.041],[.203,.036],[lowerLength,.029]];
-  const bendSteps=8,count=upperProfile.length+bendSteps+lowerProfile.length,around=24;
-  const geometry=new T.BufferGeometry(),positions=new T.BufferAttribute(new Float32Array(count*around*3),3);
-  positions.setUsage(T.DynamicDrawUsage);geometry.setAttribute("position",positions);
-  const indices=[],circle=Array.from({length:around},(_,i)=>[Math.cos(2*Math.PI*i/around),Math.sin(2*Math.PI*i/around)]);
-  for(let j=0;j<count-1;j++)for(let i=0;i<around;i++){
-    const a=j*around+i,b=j*around+(i+1)%around;
-    indices.push(a,a+around,b,b,a+around,b+around);
-  }
-  geometry.setIndex(indices);
-  const mesh=new T.Mesh(geometry,neoprene);mesh.frustumCulled=false;group.add(mesh);
-  const center=v(),axis=v(),radial=v(),depth=v();
-  return (shoulder,elbow,upper,lower,hinge,roll)=>{
-    let index=0;
-    function ring(radius,angle){
-      radial.copy(hinge).applyAxisAngle(axis,angle);
-      depth.crossVectors(radial,axis);
-      for(const [c,s] of circle){
-        const x=c*radius,z=s*.9*radius;
-        positions.setXYZ(index++,center.x+x*radial.x+z*depth.x,center.y+x*radial.y+z*depth.y,center.z+x*radial.z+z*depth.z);
-      }
-    }
-    axis.copy(upper);
-    for(const [along,radius] of upperProfile){center.copy(shoulder).addScaledVector(upper,along);ring(radius,0);}
-    // A quadratic centerline rounds the bent elbow and carries its hinge plane through the joint.
-    for(let i=1;i<=bendSteps;i++){
-      const t=i/(bendSteps+1);
-      center.copy(elbow).addScaledVector(upper,-bend*(1-t)**2).addScaledVector(lower,bend*t*t);
-      axis.lerpVectors(upper,lower,t).normalize();ring(.052-.003*Math.sin(Math.PI*t),0);
-    }
-    axis.copy(lower);
-    for(const [along,radius] of lowerProfile){
-      center.copy(elbow).addScaledVector(lower,along);
-      ring(radius,roll*T.MathUtils.smoothstep(along,bend,lowerLength));
-    }
-    positions.needsUpdate=true;geometry.computeVertexNormals();
-  };
-}
-function buildArm(group,side,contacts,surface) {
+function buildArm(group,side,contacts,surface,sleeveFabric) {
   const upperLength=.295, lowerLength=.26;
-  const sleeve=buildSleeve(group,upperLength,lowerLength);
+  const sleeve=buildSleeve(group,side,upperLength,lowerLength,sleeveFabric);
   const lower=new T.Group();group.add(lower);
   const cuff=oval(lower,seals,[0,lowerLength*.96,0],[.033,.018,.031]);
   cuff.rotation.z=.035;
@@ -150,7 +109,8 @@ function buildArm(group,side,contacts,surface) {
       const next=T.MathUtils.clamp(roll+difference,-1.36,1.36);
       roll=snap || !initialized?next:T.MathUtils.damp(roll,next,10,dt);
     }
-    sleeve(shoulder,joint,upperAxis,lowerAxis,hinge,roll);cuff.rotation.y=roll;initialized=true;
+    handAxis.copy(up).applyQuaternion(palm.quaternion);
+    sleeve(shoulder,joint,upperAxis,lowerAxis,hinge,roll,lowerAxis.angleTo(handAxis));cuff.rotation.y=roll;initialized=true;
     contact.copy(socket).applyQuaternion(palm.quaternion).add(wrist);
   };
 }
@@ -196,9 +156,9 @@ function crop(source,test) {
 export async function createWearer() {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const textures=new T.TextureLoader(), path="/survivor/";
-  const [vest,scan,color,normal,surface]=await Promise.all([loader.loadAsync(hybridVestUrl),
+  const [vest,scan,color,normal,surface,sleeveFabric]=await Promise.all([loader.loadAsync(hybridVestUrl),
     loader.loadAsync(path+"LeePerrySmith.glb"),textures.loadAsync(path+"Map-COL.jpg"),
-    textures.loadAsync(path+"Infinite-Level_02_Tangent_SmoothUV.jpg"),loadClearance()]);
+    textures.loadAsync(path+"Infinite-Level_02_Tangent_SmoothUV.jpg"),loadClearance(),loadSleeveFabric(textures,path)]);
   const root=new T.Group(),torso=new T.Group();root.add(torso);
   oval(torso,neoprene,[0,-.015,0],[.178,.304,.122]);
   oval(torso,neoprene,[0,-.267,-.015],[.18,.16,.135]);
@@ -227,7 +187,7 @@ export async function createWearer() {
   };
   const hood=new T.Mesh(geom,hoodMaterial);hood.position.copy(face.position);hood.scale.copy(face.scale);head.add(hood);
   const contacts=[];
-  const arms=[buildArm(torso,-1,contacts,surface),buildArm(torso,1,contacts,surface)];
+  const arms=[buildArm(torso,-1,contacts,surface,sleeveFabric),buildArm(torso,1,contacts,surface,sleeveFabric)];
   const legs=[buildLeg(torso,-1,contacts),buildLeg(torso,1,contacts)];
   const paddle=new T.Quaternion(), bladeAngle=new T.Euler();
   const locator=v(.145,.180,.104), switchPoint=v(.09,.120,.145);
